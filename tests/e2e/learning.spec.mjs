@@ -159,7 +159,7 @@ test("動きを減らす設定があればアニメーションを止める", as
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   await page.locator('[data-action="browse"][data-subject="算数"]').click();
-  const animation = await page.locator(".topic-visual-emoji").evaluate((node) => getComputedStyle(node).animationName);
+  const animation = await page.locator(".topic-row").first().evaluate((node) => getComputedStyle(node).animationName);
   expect(animation).toBe("none");
 });
 
