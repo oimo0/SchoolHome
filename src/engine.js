@@ -1,4 +1,5 @@
 import { CURRICULUM, GRADES, QUESTIONS, questionsFor } from "./content.js";
+import { buildCourseCatalog, unitForId } from "./curriculum-catalog.js";
 
 const KEY = "schoolhome.progress.v1";
 export const SESSION_SIZE = 5;
@@ -201,6 +202,15 @@ export function makeSession(state, subject = null, options = {}) {
   const date = options.date ?? todayKey();
   let pool = practicePool(state, subject, date);
   if (options.topic !== undefined && options.topic !== null) pool = pool.filter((q) => q.topic === options.topic);
+  if (options.unitId !== undefined && options.unitId !== null) {
+    // A selected small unit can only generate a session from explicitly mapped questions.
+    if (!subject || !CURRICULUM[state.grade]?.includes(subject)) return [];
+    const catalog = curriculumCatalogFor(state,state.grade,subject,date);
+    const unit = unitForId(catalog,options.unitId);
+    if (!unit || unit.count === 0) return [];
+    const allowed = new Set(unit.questionIds);
+    pool = pool.filter((q) => allowed.has(q.id));
+  }
   if (options.mistakesOnly) pool = pool.filter((q) => (state.history[q.id]?.wrong ?? 0) > 0);
   const scored = pool.map((q) => {
     const h = state.history[q.id];
@@ -246,6 +256,12 @@ export function recordAnswer(state, question, selected, now = new Date()) {
     }
   };
   return { correct: result, state: updated };
+}
+
+// Three-level curriculum master: major units, small units, and honest question coverage.
+export function curriculumCatalogFor(state,grade,subject,date=todayKey()) {
+  if (!CURRICULUM[grade]?.includes(subject)) return buildCourseCatalog(grade,subject,[],{});
+  return buildCourseCatalog(grade,subject,allQuestionsFor(grade,subject,date),state?.history??{});
 }
 
 // 学年・教科ごとに、その日に選べる単元と学習量を返す。

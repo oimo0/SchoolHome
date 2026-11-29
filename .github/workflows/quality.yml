@@ -15,6 +15,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm run check
+      - name: Show curriculum coverage audit
+        run: npm run audit:curriculum
   browser:
     needs: validate
     runs-on: ubuntu-latest
