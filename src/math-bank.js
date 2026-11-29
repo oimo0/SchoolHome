@@ -74,7 +74,7 @@ const generators = {
     "小数のかけ算": (r) => {const a=integer(r,11,45),b=integer(r,2,8);return N((a/10)+"×"+b+" は？",a*b/10,"小数の位を考えて"+(a*b/10)+"。");},
     "小数のわり算": (r) => {const a=integer(r,2,9),b=integer(r,2,9);return N((a*b/10)+"÷"+(a/10)+" は？",b,"わる数を10倍して計算すると"+b+"。");},
     "直方体の体積": (r) => {const a=integer(r,2,8),b=integer(r,2,6),c=integer(r,2,7);return N("たて"+a+"cm、横"+b+"cm、高さ"+c+"cmの直方体の体積は？",a*b*c,"たて×横×高さ＝"+(a*b*c)+"cm³。","cm³");},
-    "平均": (r) => {const a=integer(r,4,18),d=integer(r,1,7);return N((a-d)+"と"+(a+d)+"の平均は？",a,"（"+(a-d)+"＋"+(a+d)+"）÷2＝"+a+"。");},
+    "平均": (r) => {const a=integer(r,4,18),d=integer(r,1,Math.min(7,a));return N((a-d)+"と"+(a+d)+"の平均は？",a,"（"+(a-d)+"＋"+(a+d)+"）÷2＝"+a+"。");},
     "比例する量": (r) => {const a=integer(r,2,9),b=integer(r,3,9);return N("1本"+a+"cmの棒を"+b+"本並べると、合わせて何cm？",a*b,a+"×"+b+"＝"+(a*b)+"cm。","cm");},
     "分数の計算": (r) => {const d=integer(r,5,9),a=integer(r,1,3),b=integer(r,1,3);return T(a+"/"+d+"＋"+b+"/"+d+" は？",(a+b)+"/"+d,[(a+b+1)+"/"+d,(a+b)+"/"+(d+1)],"分母を変えずに分子をたして"+(a+b)+"/"+d+"。");}
   },
@@ -106,7 +106,7 @@ const generators = {
     "三角形の合同": (r) => {const a=integer(r,3,15);return N("合同な2つの三角形で、対応する辺が"+a+"cmなら、もう一方の対応する辺は？",a,"合同な図形では対応する辺の長さが等しい。","cm");}
   },
   j3: {
-    "展開": (r) => {const a=integer(r,2,8),b=integer(r,2,8);return T("(x＋"+a+")(x＋"+b+")を展開した式は？","x²＋"+(a+b)+"x＋"+(a*b),["x²＋"+(a*b)+"x＋"+(a+b),"x²＋"+(a+b)+"x－"+(a*b)],"分配法則でx²＋"+(a+b)+"x＋"+(a*b)+"になる。");},
+    "展開": (r) => {const a=integer(r,2,8),b=integer(r,2,8);return T("(x＋"+a+")(x＋"+b+")を展開した式は？","x²＋"+(a+b)+"x＋"+(a*b),["x²＋"+(a+b+1)+"x＋"+(a*b),"x²＋"+(a+b)+"x－"+(a*b)],"分配法則でx²＋"+(a+b)+"x＋"+(a*b)+"になる。");},
     "因数分解": (r) => {const a=integer(r,2,9),b=integer(r,1,8);return T("x²＋"+(a+b)+"x＋"+(a*b)+"を因数分解すると？","(x＋"+a+")(x＋"+b+")",["(x－"+a+")(x－"+b+")","(x＋"+(a+1)+")(x＋"+(b+1)+")"],"和が"+(a+b)+"、積が"+(a*b)+"となる"+a+"と"+b+"を使う。");},
     "二次方程式": (r) => {const a=integer(r,1,7),b=a+integer(r,1,5);return N("x²－"+(a+b)+"x＋"+(a*b)+"＝0。小さい方の解は？",a,"(x－"+a+")(x－"+b+")＝0なので"+a+"と"+b+"。");},
     "平方根": (r) => {const a=integer(r,2,13);return N("√"+(a*a)+" は？",a,"0以上の平方根を表すため"+a+"。");},
