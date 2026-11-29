@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SchoolHome">
+  <defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#a993ff"/><stop offset="1" stop-color="#6b58dd"/></linearGradient></defs>
+  <rect x="14" y="14" width="484" height="484" rx="130" fill="url(#g)"/>
+  <path d="M92 154c57-16 116-13 164 15 48-28 107-31 164-15v213c-57-16-116-13-164 15-48-28-107-31-164-15V154Z" fill="#fff" stroke="#f6f1ff" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M256 169v212" stroke="#dbd1ff" stroke-width="12" stroke-linecap="round"/>
+  <path d="m165 222 14 32 34 14-34 14-14 32-14-32-34-14 34-14Z" fill="#ffbf68"/>
+  <circle cx="338" cy="271" r="40" fill="#c4b5ff"/>
+  <path d="m324 269 11 12 24-26" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CURRICULUM, GRADES, QUESTIONS, SOURCES } from "../src/content.js";
+import {
+  todayKey, validateQuestionBank, generateMath, makeSession, recordAnswer,
+  defaultState, progressFor, statsFor, allQuestionsFor
+} from "../src/engine.js";
+
+test("学年・教科のカタログが過不足なく問題を持つ", () => {
+  assert.equal(GRADES.length, 9);
+  assert.equal(QUESTIONS.length, 116);
+  assert.deepEqual(validateQuestionBank(), []);
+  for (const grade of GRADES) {
+    assert.ok(CURRICULUM[grade.id].length >= 8);
+    for (const subject of CURRICULUM[grade.id]) {
+      const q = QUESTIONS.filter((v) => v.grade === grade.id && v.subject === subject);
+      assert.ok(q.length >= 1, grade.id + "/" + subject);
+      assert.ok(q.every((v) => v.source === (grade.group === "elementary" ? SOURCES.elementary : SOURCES.junior)));
+    }
+  }
+});
+test("選択肢と正解が一意、振り返り問題は自動採点しない", () => {
+  for (const q of QUESTIONS) {
+    assert.ok(q.explanation && q.prompt && q.topic);
+    if (q.type === "choice") {
+      assert.equal(q.choices.length, 3);
+      assert.equal(new Set(q.choices).size, 3);
+      assert.ok(q.answer >= 0 && q.answer < 3);
+    } else {
+      assert.equal(q.answer, null);
+      assert.deepEqual(q.choices, []);
+    }
+  }
+});
+test("9学年の自動生成問題を異なる日付・100回分相当検証する", () => {
+  for (const grade of GRADES) {
+    for (let day = 1; day <= 40; day++) {
+      const qs = generateMath(grade.id, "2026-12-" + String(day).padStart(2, "0"), 12);
+      assert.equal(qs.length, 12);
+      for (const q of qs) {
+        assert.equal(q.choices.length, 3);
+        assert.equal(new Set(q.choices).size, 3, q.id);
+        assert.ok(q.choices[q.answer], q.id);
+        if ("expectedNumericAnswer" in q) {
+          assert.equal(Number.parseFloat(q.choices[q.answer]), q.expectedNumericAnswer, q.id);
+          for (let c = 0; c < q.choices.length; c++) {
+            if (c !== q.answer) assert.notEqual(Number.parseFloat(q.choices[c]), q.expectedNumericAnswer, q.id);
+          }
+        }
+        if ("expectedRatio" in q) {
+          const [a, b] = q.expectedRatio.split(":").map(Number);
+          for (let c = 0; c < q.choices.length; c++) {
+            const [x, y] = q.choices[c].split(":").map(Number);
+            assert.equal(x * b === y * a, c === q.answer, q.id);
+          }
+        }
+        if ("expectedRoots" in q) {
+          const [a, b] = q.expectedRoots;
+          assert.equal(a * a - (a + b) * a + a * b, 0);
+          assert.equal(b * b - (a + b) * b + a * b, 0);
+          assert.equal(q.choices[q.answer], "x = " + a + ", " + b);
+        }
+      }
+    }
+  }
+});
+test("学習履歴・XP・復習間隔・誤答を正しく記録する", () => {
+  const q = QUESTIONS.find((v) => v.type === "choice");
+  let state = defaultState();
+  const day1 = new Date(2026, 10, 28, 14, 0);
+  const miss = recordAnswer(state, q, (q.answer + 1) % 3, day1);
+  assert.equal(miss.correct, false);
+  state = miss.state;
+  assert.equal(state.history[q.id].wrong, 1);
+  assert.equal(state.history[q.id].interval, 0);
+  assert.equal(state.streak, 1);
+  const day2 = new Date(2026, 10, 29, 10, 0);
+  const win = recordAnswer(state, q, q.answer, day2);
+  assert.equal(win.correct, true);
+  state = win.state;
+  assert.equal(state.history[q.id].correct, 1);
+  assert.equal(state.history[q.id].interval, 1);
+  assert.equal(state.streak, 2);
+  assert.equal(state.history[q.id].nextDue, todayKey(new Date(2026, 10, 30)));
+  assert.ok(state.xp > 0);
+  const stats = statsFor(state);
+  assert.equal(stats.correct, 1);
+  assert.equal(stats.wrong, 1);
+  assert.equal(stats.accuracy, 50);
+});
+test("自由記述には○×を付けず、文章を保存しない", () => {
+  const q = QUESTIONS.find((v) => v.type === "reflection");
+  const out = recordAnswer(defaultState(), q, null);
+  assert.equal(out.correct, null);
+  assert.equal(out.state.history[q.id].lastCorrect, null);
+  assert.ok(!JSON.stringify(out.state).includes("考えをメモ"));
+});
+test("セッションは重複なく最大5問で構成される", () => {
+  const state = defaultState();
+  for (const grade of GRADES) {
+    state.grade = grade.id;
+    const all = makeSession(state);
+    assert.ok(all.length > 0 && all.length <= 5);
+    assert.equal(new Set(all.map((q) => q.id)).size, all.length);
+    const maths = makeSession(state, grade.group === "elementary" ? "算数" : "数学");
+    assert.equal(maths.length, 5);
+    assert.equal(new Set(maths.map((q) => q.id)).size, 5);
+    assert.ok(progressFor(state, grade.id).total > 0);
+    assert.ok(allQuestionsFor(grade.id).length >= CURRICULUM[grade.id].length);
+  }
+});
