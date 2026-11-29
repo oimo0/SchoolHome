@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CURRICULUM, GRADES, QUESTIONS, SOURCES } from "../src/content.js";
+import { MATH_QUESTIONS, MATH_TOPICS_PER_GRADE } from "../src/math-bank.js";
+import { SUBJECT_QUESTIONS } from "../src/subject-bank.js";
 import {
   todayKey, validateQuestionBank, generateMath, makeSession, recordAnswer,
   defaultState, progressFor, statsFor, allQuestionsFor, topicsFor
@@ -8,7 +10,9 @@ import {
 
 test("学年・教科のカタログが過不足なく問題を持つ", () => {
   assert.equal(GRADES.length, 9);
-  assert.equal(QUESTIONS.length, 116);
+  assert.ok(QUESTIONS.length >= 1000, "単元数だけでなく練習問題の量を確保する");
+  assert.equal(MATH_QUESTIONS.length, 504);
+  assert.ok(SUBJECT_QUESTIONS.length >= 400);
   assert.deepEqual(validateQuestionBank(), []);
   for (const grade of GRADES) {
     assert.ok(CURRICULUM[grade.id].length >= 8);
@@ -139,4 +143,44 @@ test("単元で正解したら対応する単元だけ進捗が更新される",
   const updated = topicsFor(state, "e1", subject);
   assert.ok(updated.find((unit) => unit.topic === first.topic).attempted >= 1);
   assert.ok(updated.filter((unit) => unit.topic !== first.topic).every((unit) => unit.attempted === 0));
+});
+
+test("各学年の算数・数学に7つの追加単元と8問ずつがある", () => {
+  for (const grade of GRADES) {
+    assert.equal(MATH_TOPICS_PER_GRADE[grade.id], 7);
+    const subject = grade.group === "elementary" ? "算数" : "数学";
+    const qs = MATH_QUESTIONS.filter((q) => q.grade === grade.id && q.subject === subject);
+    assert.equal(qs.length, 56);
+    const byTopic = new Map();
+    for (const q of qs) {
+      const arr = byTopic.get(q.topic) ?? [];
+      arr.push(q);
+      byTopic.set(q.topic, arr);
+    }
+    assert.equal(byTopic.size, 7);
+    for (const [topic, items] of byTopic) {
+      assert.equal(items.length, 8, topic);
+      const signatures = items.map((q) => q.prompt+"|"+q.choices.slice().sort().join(","));
+      assert.equal(new Set(signatures).size, items.length, grade.id+"/"+topic);
+      for (const q of items) {
+        assert.equal(new Set(q.choices).size, 3);
+        assert.ok(q.choices[q.answer]);
+        if ("expectedNumericAnswer" in q) {
+          assert.equal(Number.parseFloat(q.choices[q.answer]), q.expectedNumericAnswer);
+          assert.equal(q.choices.filter((opt) => Number.parseFloat(opt) === q.expectedNumericAnswer).length, 1);
+        }
+      }
+    }
+  }
+});
+test("国語・理科・社会・外国語と表現活動を全学年で増補する", () => {
+  for (const grade of GRADES) {
+    const subjects = CURRICULUM[grade.id];
+    for (const subject of subjects) {
+      const all = QUESTIONS.filter((q) => q.grade === grade.id && q.subject === subject);
+      assert.ok(all.length >= 6, grade.id+"/"+subject+" has fewer than 6 questions");
+      const units = new Set(all.map((q) => q.topic));
+      assert.ok(units.size >= 5, grade.id+"/"+subject+" has fewer than 5 units");
+    }
+  }
 });

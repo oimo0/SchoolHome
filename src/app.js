@@ -62,13 +62,12 @@ function renderNav() {
 function renderHeader() {
   return `<header class="topbar">
     <a href="#home" class="brand" data-action="nav" data-view="home" aria-label="SchoolHome ホームへ">
-      <span class="brand-mark" aria-hidden="true"><span>✦</span></span>
-      <span class="brand-word">School<span>Home</span><small>まなびが、もっと好きになる。</small></span>
+      <span class="brand-mark" aria-hidden="true"><span>▤</span></span>
+      <span class="brand-word">School<span>Home</span><small>powered by ASRO</small></span>
     </a>
     <div class="header-right">
-      <span class="header-chip"><span aria-hidden="true">✨</span> Lv.${level()}</span>
+      <span class="header-grade">${esc(shortGrade())}</span>
       <button type="button" class="icon-btn sound-btn" data-action="sound" aria-label="${state.sound ? "読み上げをオフ" : "読み上げをオン"}" title="読み上げの設定">${state.sound ? "🔊" : "🔇"}</button>
-      <span class="avatar" aria-label="${esc(shortGrade())}の学習者">📚</span>
     </div>
   </header>`;
 }
@@ -82,65 +81,46 @@ function renderGrades() {
 }
 
 function renderHome() {
-  const stat = statsFor(state);
-  const total = progressFor(state, state.grade);
   const currentGrade = gradeFor(state.grade);
   const subjects = CURRICULUM[state.grade];
   return `<div class="page page-home">
-    <div class="welcome-eyebrow"><span class="live-dot" aria-hidden="true"></span> ${esc(currentGrade.label)}の学習スペース <span class="sparkle">✧</span></div>
-    <section class="hero">
-      <div class="hero-aura" aria-hidden="true"></div>
+    <div class="welcome-eyebrow">学習ホーム <span aria-hidden="true">/</span> ${esc(currentGrade.label)}</div>
+    <section class="hero" aria-label="今日の学習">
       <div class="hero-copy">
-        <div class="hero-label"><span class="hero-label-gem">✦</span> YOUR LITTLE STEPS, BIG DISCOVERIES</div>
+        <span class="hero-label">SCHOOLHOME · LEARNING SPACE</span>
         <h1>今日の「できた！」を、<br><em>ひとつずつ。</em></h1>
-        <p>わくわくする「わかった！」に会いにいこう。<br>好きな教科から、自分のペースで。</p>
-        <button class="primary-btn hero-button" type="button" data-action="start" data-mode="normal">
-          今日のチャレンジ <span aria-hidden="true">↗</span>
-        </button>
-        <span class="hero-note">✧ 5問からはじめよう</span>
-        <div class="hero-pills"><span>✏️ じゆうに書ける</span><span>🧩 単元からえらべる</span></div>
+        <p>自分のペースで、少しずつ。<br>好きな教科と単元から始めよう。</p>
+        <button class="primary-btn hero-button" type="button" data-action="start" data-mode="normal">今日のチャレンジ <span aria-hidden="true">→</span></button>
       </div>
-      <div class="hero-illustration" aria-hidden="true">
-        <div class="glow glow-one"></div><div class="glow glow-two"></div>
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="float-card star-one">✦</div>
-        <div class="float-card score-card"><span>🌟</span><strong>YOU CAN DO IT!</strong></div>
-        <div class="floating-book"><div class="book-left"><span>✦</span><span class="book-line"></span><span class="book-line small"></span></div><div class="book-right"><span class="book-sun">☼</span><span class="book-line"></span><span class="book-line small"></span></div></div>
-        <div class="float-card pencil">✏️</div>
-        <div class="float-card planet">✳</div>
-        <div class="orbit-satellite orbit-satellite-a">✧</div><div class="orbit-satellite orbit-satellite-b">＋</div>
-        <div class="float-card mini-skill"><span>✦</span><div><b>ひらめいた！</b><small>その調子！</small></div></div>
-      </div>
+      <div class="hero-quiet-mark" aria-hidden="true"><span>▤</span></div>
     </section>
-
     <section class="summary-grid" aria-label="学習の状況">
-      <article class="stat-card"><div class="stat-icon purple">⚡</div><div><span class="stat-label">がんばりポイント</span><strong>${state.xp.toLocaleString("ja-JP")} <small>XP</small></strong><span class="stat-caption">やればやるほど増えるよ</span></div></article>
-      <article class="stat-card"><div class="stat-icon peach">🔥</div><div><span class="stat-label">つづけた日数</span><strong>${visibleStreak()} <small>日</small></strong><span class="stat-caption">今日も少しずつ！</span></div></article>
-      <article class="stat-card"><div class="stat-icon blue">◎</div><div><span class="stat-label">今日とり組んだ問題</span><strong>${todayDone()} <small>問</small></strong><span class="stat-caption">まなびを積み重ねよう</span></div></article>
+      <article class="stat-card"><span class="stat-icon blue" aria-hidden="true">◎</span><div><span class="stat-label">今日の学習</span><strong>${todayDone()} <small>問</small></strong></div></article>
+      <article class="stat-card"><span class="stat-icon blue" aria-hidden="true">↗</span><div><span class="stat-label">続けた日数</span><strong>${visibleStreak()} <small>日</small></strong></div></article>
+      <article class="stat-card"><span class="stat-icon blue" aria-hidden="true">✦</span><div><span class="stat-label">学習ポイント</span><strong>${state.xp.toLocaleString("ja-JP")} <small>XP</small></strong></div></article>
     </section>
-
     ${renderGrades()}
-
     <section class="subjects-section">
-      <div class="section-head"><div><span class="eyebrow">EXPLORE YOUR SUBJECTS</span><h2>好きな教科を、ひらこう。 <span>✳</span></h2><p>教科をえらんだら、勉強したい単元を選べるよ。</p></div><span class="section-count">${subjects.length} 教科</span></div>
+      <div class="section-head"><div><h2>教科を選ぶ</h2><p>教科を開くと、単元を選んで勉強できるよ。</p></div><span class="section-count">${subjects.length} 教科</span></div>
       <div class="subjects-grid">
         ${subjects.map((name, i) => {
           const info = SUBJECTS[name], p = subjectProgress(name);
+          const units = topicsFor(state, state.grade, name);
           return `<button class="subject-card color-${info.color}" type="button" data-action="browse" data-subject="${esc(name)}" style="--card-order:${i}">
-            <span class="subject-card-top"><span class="subject-icon" aria-hidden="true">${info.icon}</span><span class="subject-arrow" aria-hidden="true">↗</span></span>
-            <strong>${esc(name)}</strong>
-            <span class="subject-description">${esc(info.description)}</span><span class="subject-units">単元をえらぶ <span aria-hidden="true">→</span></span>
-            <span class="subject-progress"><span class="track"><span class="fill" style="width:${p.percent}%"></span></span><span>${p.attempted}/${p.total} 問</span></span>
+            <span class="subject-card-top"><span class="subject-icon" aria-hidden="true">${info.icon}</span><span class="subject-arrow" aria-hidden="true">→</span></span>
+            <strong>${esc(name)}</strong><span class="subject-description">${esc(info.description)}</span>
+            <span class="subject-units">${units.length}単元 · ${p.total}問</span>
+            <span class="subject-progress"><span class="track"><span class="fill" style="width:${p.percent}%"></span></span><span>${p.percent}%</span></span>
           </button>`;
         }).join("")}
       </div>
     </section>
     <section class="bottom-banner">
-      <div class="banner-emoji" aria-hidden="true">🧠</div>
-      <div><span class="eyebrow">SMART REVIEW</span><h2>まちがいは、成長のチャンス。</h2><p>苦手を見つけて、忘れる前にもう一度。自分専用の復習ノート。</p></div>
-      <button class="outline-btn" data-action="nav" data-view="review" type="button">復習ノートを見る <span aria-hidden="true">↗</span></button>
+      <span class="banner-emoji" aria-hidden="true">↻</span>
+      <div><h2>まちがえた問題を、もう一度。</h2><p>前に取り組んだ問題を復習ノートで振り返れるよ。</p></div>
+      <button class="outline-btn" data-action="nav" data-view="review" type="button">復習する →</button>
     </section>
-    <p class="privacy-note">🔒 学習記録はこの端末のブラウザー内だけに保存。アカウント登録・広告・追跡はありません。</p>
+    <p class="privacy-note">学習記録はこの端末に保存されるよ。ログイン・広告・追跡はありません。</p>
   </div>`;
 }
 
@@ -149,29 +129,35 @@ function renderTopics() {
   const info = SUBJECTS[browseSubject];
   const topics = topicsFor(state, state.grade, browseSubject);
   const progress = subjectProgress(browseSubject);
-  const totalDue = topics.filter((item) => item.mastered < item.count).length;
   return `<div class="page topic-page">
-    <div class="topic-breadcrumb"><button type="button" data-action="nav" data-view="home">⌂ ホーム</button><span aria-hidden="true">/</span><strong>${esc(browseSubject)}</strong></div>
+    <div class="topic-breadcrumb"><button type="button" data-action="nav" data-view="home">ホーム</button><span aria-hidden="true">/</span><strong>${esc(browseSubject)}</strong></div>
     <section class="topic-hero color-${info.color}">
       <div class="topic-hero-copy">
-        <span class="topic-eyebrow">CHOOSE A UNIT · ${esc(shortGrade())}</span>
+        <span class="topic-eyebrow">${esc(shortGrade())} · ${topics.length} 単元</span>
         <h1><span aria-hidden="true">${info.icon}</span> ${esc(browseSubject)}</h1>
-        <p>${esc(info.description)}。今日はどこから学ぶ？<br>好きな単元を選んで、自分のペースで進もう。</p>
-        <div class="topic-hero-metrics"><span><b>${topics.length}</b> 単元</span><span><b>${progress.attempted}</b> / ${progress.total} 問に挑戦</span></div>
-        <button class="primary-btn topic-start-all" type="button" data-action="start" data-subject="${esc(browseSubject)}">この教科をまとめて学ぶ <span aria-hidden="true">↗</span></button>
+        <p>${esc(info.description)}。気になる単元から学ぼう。</p>
+        <div class="topic-hero-metrics"><span>${progress.attempted} / ${progress.total} 問に挑戦済み</span></div>
+        <button class="primary-btn topic-start-all" type="button" data-action="start" data-subject="${esc(browseSubject)}">この教科をまとめて学ぶ →</button>
       </div>
-      <div class="topic-hero-visual" aria-hidden="true"><span class="topic-visual-disc"></span><span class="topic-visual-emoji">${info.icon}</span><span class="topic-visual-dot dot-a">✦</span><span class="topic-visual-dot dot-b">✳</span></div>
     </section>
-    <div class="section-head topic-heading"><div><span class="eyebrow">YOUR LEARNING MAP</span><h2>単元からえらぼう <span>✧</span></h2><p>むずかしかった単元も、何度でも挑戦できるよ。</p></div><span class="section-count">${topics.length} 単元</span></div>
-    <div class="topic-list">
-    ${topics.map((item, i) => `<button class="topic-row" style="--card-order:${i}" type="button" data-action="start" data-subject="${esc(browseSubject)}" data-topic="${esc(item.topic)}">
-      <span class="topic-step" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
-      <span class="topic-details"><strong>${esc(item.topic)}</strong><small>${item.count}問 ${item.isReflection ? "・じぶんで考える問題" : "・答え合わせつき"}</small><span class="topic-meter"><span style="width:${item.percent}%"></span></span></span>
-      <span class="topic-status ${item.percent === 100 ? "is-done" : ""}">${item.percent === 100 ? "✓ 学習済み" : item.attempted ? item.percent + "% 学習中" : "これから"}</span>
-      <span class="topic-row-arrow" aria-hidden="true">→</span>
-    </button>`).join("")}
-    </div>
-    <div class="topic-footer-hint"><span aria-hidden="true">💡</span><p>いまは用意した問題の単元を表示しているよ。教科書の全単元対応はこれから増やしていくよ。</p></div>
+    <section class="unit-section" aria-label="単元一覧">
+      <div class="section-head topic-heading"><div><h2>単元一覧</h2><p>取り組みたい単元を選んでね。</p></div><span class="section-count">${topics.length} 単元</span></div>
+      <div class="unit-controls">
+        <label class="unit-search-label" for="unit-search">単元を検索</label>
+        <div class="unit-search-wrap"><span aria-hidden="true">⌕</span><input id="unit-search" class="unit-search" type="search" placeholder="例：分数、図形、読み方…" autocomplete="off" aria-controls="unit-list"></div>
+        <span class="unit-search-count" id="unit-search-count" role="status" aria-live="polite">${topics.length}件表示中</span>
+      </div>
+      <div class="topic-list" id="unit-list">
+        ${topics.map((item, i) => `<button class="topic-row" style="--card-order:${i}" data-unit-name="${esc(item.topic)}" type="button" data-action="start" data-subject="${esc(browseSubject)}" data-topic="${esc(item.topic)}">
+          <span class="topic-step" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+          <span class="topic-details"><strong>${esc(item.topic)}</strong><small>${item.count}問 · ${item.isReflection ? "考える問題" : "答え合わせ付き"}</small><span class="topic-meter"><span style="width:${item.percent}%"></span></span></span>
+          <span class="topic-status ${item.percent === 100 ? "is-done" : ""}">${item.percent === 100 ? "学習済み" : item.attempted ? item.percent + "% 学習中" : "未学習"}</span>
+          <span class="topic-row-arrow" aria-hidden="true">→</span>
+        </button>`).join("")}
+      </div>
+      <p class="unit-no-results" id="unit-no-results" hidden>一致する単元がないよ。別の言葉でも探してみてね。</p>
+    </section>
+    <p class="topic-coverage-note">※ 学習指導要領を参考に制作した独自問題です。全教科書の全単元を網羅しているわけではありません。</p>
   </div>`;
 }
 
@@ -372,6 +358,21 @@ function browse(name) {
   view = "topics"; toast = "";
   render(); window.scrollTo({ top: 0, behavior: "instant" });
 }
+root.addEventListener("input", (event) => {
+  const search = event.target;
+  if (search?.id !== "unit-search" || view !== "topics") return;
+  const query = String(search.value ?? "").trim().normalize("NFKC").toLocaleLowerCase("ja-JP");
+  let count = 0;
+  root.querySelectorAll(".topic-row[data-unit-name]").forEach((row) => {
+    const matches = row.dataset.unitName.normalize("NFKC").toLocaleLowerCase("ja-JP").includes(query);
+    row.hidden = !matches;
+    if (matches) count++;
+  });
+  const status = root.querySelector("#unit-search-count");
+  if (status) status.textContent = count + "件表示中";
+  const empty = root.querySelector("#unit-no-results");
+  if (empty) empty.hidden = count !== 0;
+});
 root.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button || !root.contains(button)) return;
