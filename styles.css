@@ -25,6 +25,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
 }
 ::selection { background: #dcd6ff; color: #33287e; }
 #app { min-height: 100vh; }
+.skip-link { position: absolute; top: 7px; left: 10px; z-index: 100; background: #fff; color: #6250c8; border: 2px solid #6250c8; padding: 10px 15px; border-radius: 10px; transform: translateY(-170%); }
+.skip-link:focus { transform: translateY(0); }
 .app-shell { min-height: 100vh; position: relative; overflow: hidden; }
 .topbar {
   width: 100%; min-height: 92px; padding: 18px max(3.3vw, 24px);
