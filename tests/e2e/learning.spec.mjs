@@ -87,21 +87,29 @@ test("計算スペースの手書き・消しゴム・取り消し・やり直�
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("tab", { name: /手書き/ })).toHaveAttribute("aria-selected", "true");
   const canvas = dialog.locator("canvas");
-  const before = await canvas.evaluate((node) => node.toDataURL());
+  // モーダルのレイアウト調整でキャンバスのDPR寸法が変わる場合がある。
+  // PNGバイト列ではなく描画ピクセルを調べ、消去と再描画の実際の挙動を検証する。
+  const inkPixels = () => canvas.evaluate((node) => {
+    const data = node.getContext("2d").getImageData(0, 0, node.width, node.height).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count++;
+    return count;
+  });
+  const before = await inkPixels();
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box.x + 30, box.y + 45);
   await page.mouse.down();
   await page.mouse.move(box.x + 120, box.y + 96, { steps: 12 });
   await page.mouse.up();
-  const after = await canvas.evaluate((node) => node.toDataURL());
-  expect(after).not.toBe(before);
+  const after = await inkPixels();
+  expect(after).toBeGreaterThan(before);
   await dialog.locator('[data-pad-action="undo"]').click();
-  const undone = await canvas.evaluate((node) => node.toDataURL());
-  expect(undone).toBe(before);
+  const undone = await inkPixels();
+  expect(undone).toBe(0);
   await dialog.locator('[data-pad-action="redo"]').click();
-  const redone = await canvas.evaluate((node) => node.toDataURL());
-  expect(redone).toBe(after);
+  const redone = await inkPixels();
+  expect(redone).toBeGreaterThan(0);
   await dialog.locator('[data-pad-action="tool"][data-tool="eraser"]').click();
   await expect(dialog.locator(".scratch-canvas")).toHaveClass(/is-erasing/);
   await dialog.locator('[data-pad-action="close"]').first().click();
