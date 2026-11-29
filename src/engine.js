@@ -176,7 +176,7 @@ export function generateMath(grade, date = todayKey(), count = 8) {
 
 export function allQuestionsFor(grade, subject = null, date = todayKey()) {
   const authored = questionsFor(grade, subject);
-  if (subject === "算数" || subject === "数学") return authored.concat(generateMath(grade, date));
+  if (subject === null || subject === "算数" || subject === "数学") return authored.concat(generateMath(grade, date));
   return authored;
 }
 
@@ -184,9 +184,22 @@ export function isDue(item, now = new Date()) {
   return !item?.nextDue || item.nextDue <= todayKey(now);
 }
 
+export function practicePool(state, subject = null, date = todayKey()) {
+  const current = allQuestionsFor(state.grade, subject, date);
+  const ids = new Set(current.map((q) => q.id));
+  const archived = Object.values(state.history).map((h) => h?.snapshot).filter((q) => {
+    if (!q || typeof q !== "object" || !String(q.id).startsWith("generated-")) return false;
+    if (q.grade !== state.grade || (subject !== null && q.subject !== subject)) return false;
+    if (q.type !== "choice" || !Array.isArray(q.choices) || q.choices.length !== 3) return false;
+    if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer > 2) return false;
+    return ["prompt","topic","explanation","id"].every((field) => typeof q[field] === "string" && q[field].length > 0);
+  });
+  return current.concat(archived.filter((q) => !ids.has(q.id)));
+}
+
 export function makeSession(state, subject = null, options = {}) {
   const date = options.date ?? todayKey();
-  let pool = allQuestionsFor(state.grade, subject, date);
+  let pool = practicePool(state, subject, date);
   if (options.mistakesOnly) pool = pool.filter((q) => (state.history[q.id]?.wrong ?? 0) > 0);
   const scored = pool.map((q) => {
     const h = state.history[q.id];
@@ -220,7 +233,14 @@ export function recordAnswer(state, question, selected, now = new Date()) {
       [question.id]: {
         seen: (old.seen ?? 0) + 1, correct: correctCount, wrong: wrongCount, lastCorrect: result,
         lastChoice: question.type === "choice" ? selected : null, lastSeen: day,
-        interval, nextDue: todayKey(next)
+        interval, nextDue: todayKey(next),
+        ...(question.id.startsWith("generated-") ? { snapshot: {
+          id: question.id, grade: question.grade, subject: question.subject,
+          topic: question.topic, prompt: question.prompt, type: question.type,
+          choices: [...question.choices], answer: question.answer,
+          explanation: question.explanation, source: question.source,
+          reviewed: question.reviewed
+        }} : {})
       }
     }
   };
@@ -230,7 +250,7 @@ export function recordAnswer(state, question, selected, now = new Date()) {
 export function progressFor(state, grade, subject = null) {
   const questions = allQuestionsFor(grade, subject);
   const tried = questions.filter((q) => (state.history[q.id]?.seen ?? 0) > 0);
-  const strong = tried.filter((q) => state.history[q.id]?.lastCorrect === true);
+  const strong = tried.filter((q) => q.type === "reflection" ? (state.history[q.id]?.seen ?? 0) > 0 : state.history[q.id]?.lastCorrect === true);
   return {
     total: questions.length,
     attempted: tried.length,
