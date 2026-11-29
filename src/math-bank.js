@@ -64,7 +64,7 @@ const generators = {
     "小数のたし算": (r) => {const a=integer(r,11,48),b=integer(r,12,49);return N((a/10)+"＋"+(b/10)+" は？",(a+b)/10,"小数点をそろえると"+((a+b)/10)+"。");},
     "3けたのわり算": (r) => {const b=integer(r,3,9),a=integer(r,20,90);return N((a*b)+"÷"+b+" は？",a,b+"×"+a+"＝"+(a*b)+"だから"+a+"。");},
     "長方形の面積": (r) => {const a=integer(r,4,19),b=integer(r,3,15);return N("たて"+a+"cm、横"+b+"cmの長方形の面積は？",a*b,"たて×横＝"+(a*b)+"cm²。","cm²");},
-    "角の大きさ": (r) => {const a=integer(r,3,11)*10,b=integer(r,2,5)*10;return N("一直線の角180°を"+a+"°と"+(180-a)+"°に分ける。大きい方が"+a+"°のとき、残りは？",180-a,"180－"+a+"＝"+(180-a)+"°。","°");},
+    "角の大きさ": (r) => {const a=integer(r,3,11)*10,b=integer(r,2,5)*10;return N("一直線上に並ぶ2つの角のうち、1つが"+a+"°ならもう1つは？",180-a,"180－"+a+"＝"+(180-a)+"°。","°");},
     "四捨五入": (r) => {const a=integer(r,110,987);return N(a+"を十の位までの概数にすると？",Math.round(a/10)*10,"一の位を四捨五入して"+Math.round(a/10)*10+"。");},
     "分数のたし算": (r) => {const a=integer(r,1,3),b=integer(r,1,3),d=integer(r,6,9);return T(a+"/"+d+"＋"+b+"/"+d+" は？",(a+b)+"/"+d,[(a+b)+"/"+(d+1),Math.max(1,a+b-1)+"/"+d],"分母が同じなので分子をたして"+(a+b)+"/"+d+"。");},
     "大きな数": (r) => {const a=integer(r,2,9),b=integer(r,1,9);return N("1万が"+a+"こ、1000が"+b+"こ。いくつ？",a*10000+b*1000,"万と千の位を合わせて"+(a*10000+b*1000)+"。");}
@@ -106,8 +106,8 @@ const generators = {
     "三角形の合同": (r) => {const a=integer(r,3,15);return N("合同な2つの三角形で、対応する辺が"+a+"cmなら、もう一方の対応する辺は？",a,"合同な図形では対応する辺の長さが等しい。","cm");}
   },
   j3: {
-    "展開": (r) => {const a=integer(r,2,8),b=integer(r,2,8),x=integer(r,2,8);return N("x="+x+"のとき (x＋"+a+")(x＋"+b+") は？",(x+a)*(x+b),"("+x+"＋"+a+")("+x+"＋"+b+")＝"+((x+a)*(x+b))+"。");},
-    "因数分解": (r) => {const a=integer(r,2,9),b=integer(r,1,8),x=integer(r,2,8);return N("x="+x+"のとき x²＋"+(a+b)+"x＋"+(a*b)+" は？",(x+a)*(x+b),"(x＋"+a+")(x＋"+b+")に因数分解できる。");},
+    "展開": (r) => {const a=integer(r,2,8),b=integer(r,2,8);return T("(x＋"+a+")(x＋"+b+")を展開した式は？","x²＋"+(a+b)+"x＋"+(a*b),["x²＋"+(a*b)+"x＋"+(a+b),"x²＋"+(a+b)+"x－"+(a*b)],"分配法則でx²＋"+(a+b)+"x＋"+(a*b)+"になる。");},
+    "因数分解": (r) => {const a=integer(r,2,9),b=integer(r,1,8);return T("x²＋"+(a+b)+"x＋"+(a*b)+"を因数分解すると？","(x＋"+a+")(x＋"+b+")",["(x－"+a+")(x－"+b+")","(x＋"+(a+1)+")(x＋"+(b+1)+")"],"和が"+(a+b)+"、積が"+(a*b)+"となる"+a+"と"+b+"を使う。");},
     "二次方程式": (r) => {const a=integer(r,1,7),b=a+integer(r,1,5);return N("x²－"+(a+b)+"x＋"+(a*b)+"＝0。小さい方の解は？",a,"(x－"+a+")(x－"+b+")＝0なので"+a+"と"+b+"。");},
     "平方根": (r) => {const a=integer(r,2,13);return N("√"+(a*a)+" は？",a,"0以上の平方根を表すため"+a+"。");},
     "関数 y=ax²": (r) => {const a=integer(r,1,5),x=integer(r,2,8);return N("y="+a+"x²でx="+x+"のときyは？",a*x*x,a+"×"+x+"²＝"+(a*x*x)+"。");},
@@ -120,9 +120,16 @@ for (const grade of GRADES) {
   const subject = grade.startsWith("e") ? "算数" : "数学";
   let ti = 0;
   for (const [topic, generator] of Object.entries(generators[grade])) {
+    const seenPrompts = new Set();
     for (let i = 0; i < 8; i++) {
-      const random = rngFor(GRADES.indexOf(grade)*10000+ti*99+i+7);
-      const q = generator(random);
+      let random, q, attempt = 0;
+      do {
+        random = rngFor(GRADES.indexOf(grade)*10000+ti*997+i*23+7+attempt*313);
+        q = generator(random);
+        attempt++;
+      } while (seenPrompts.has(q.prompt) && attempt < 160);
+      if (seenPrompts.has(q.prompt)) throw new Error("too few distinct math questions: " + grade + "/" + topic);
+      seenPrompts.add(q.prompt);
       const choices = [q.correct,...q.wrong];
       if (new Set(choices).size !== 3) throw new Error("duplicate math options: "+grade+" "+topic+" "+i);
       for (let k = 2; k > 0; k--) {
