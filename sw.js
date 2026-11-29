@@ -1,4 +1,6 @@
-const CACHE_NAME = "schoolhome-static-v1";
+// Network-first for freshness; the cached shell remains available offline.
+// A cache version change makes deploy-time asset upgrades predictable.
+const CACHE_NAME = "schoolhome-static-v2";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./src/app.js",
   "./src/engine.js", "./src/content.js", "./manifest.webmanifest", "./assets/icon.svg"
@@ -15,13 +17,24 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response.ok && new URL(request.url).pathname.startsWith(new URL(self.registration.scope).pathname)) {
-        const cloned = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned)).catch(() => {});
+  const inScope = new URL(request.url).pathname.startsWith(new URL(self.registration.scope).pathname);
+  if (!inScope) return;
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+      if (response.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
       }
       return response;
-    }).catch(() => caches.match("./index.html")))
-  );
+    } catch {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      if (request.mode === "navigate") {
+        const fallback = await caches.match("./index.html");
+        if (fallback) return fallback;
+      }
+      return Response.error();
+    }
+  })());
 });
