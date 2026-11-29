@@ -72,13 +72,13 @@ test("オフラインになってもホームが起動できる", async ({ page,
 test("教科から単元の一覧へ入り、選んだ単元だけを出題する", async ({ page }) => {
   await page.locator('[data-action="browse"][data-subject="算数"]').click();
   await expect(page.locator(".topic-page h1")).toContainText("算数");
-  await expect(page.locator(".topic-row")).toHaveCount(3);
+  expect(await page.locator(".topic-row").count()).toBeGreaterThanOrEqual(8);
   const topic = await page.locator(".topic-row").first().getAttribute("data-topic");
   await page.locator(".topic-row").first().click();
   await expect(page.locator(".topic-chip")).toContainText(topic);
   await expect(page.locator(".question-prompt")).toBeVisible();
   await page.locator(".back-button").click();
-  await expect(page.locator(".topic-row")).toHaveCount(3);
+  expect(await page.locator(".topic-row").count()).toBeGreaterThanOrEqual(8);
 });
 test("計算スペースの手書き・消しゴム・取り消し・やり直しが操作できる", async ({ page }) => {
   await page.locator(".hero-button").click();
@@ -161,4 +161,34 @@ test("動きを減らす設定があればアニメーションを止める", as
   await page.locator('[data-action="browse"][data-subject="算数"]').click();
   const animation = await page.locator(".topic-visual-emoji").evaluate((node) => getComputedStyle(node).animationName);
   expect(animation).toBe("none");
+});
+
+test("単元が増えても検索で目的の単元を探せる", async ({ page }) => {
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await expect(page.locator("#unit-search")).toBeVisible();
+  const total = await page.locator(".topic-row").count();
+  expect(total).toBeGreaterThan(8);
+  await page.locator("#unit-search").fill("くり上がり");
+  await expect(page.locator(".topic-row:visible")).toHaveCount(1);
+  await expect(page.locator("#unit-search-count")).toContainText("1件");
+  await page.locator("#unit-search").fill("存在しない単元");
+  await expect(page.locator(".topic-row:visible")).toHaveCount(0);
+  await expect(page.locator("#unit-no-results")).toBeVisible();
+  await page.locator("#unit-search").fill("");
+  await expect(page.locator(".topic-row:visible")).toHaveCount(total);
+});
+test("単元検索はキーボード入力中にフォーカスを失わない", async ({ page }) => {
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await page.locator("#unit-search").click();
+  await page.keyboard.type("たし算");
+  await expect(page.locator("#unit-search")).toBeFocused();
+  await expect(page.locator(".topic-row:visible")).not.toHaveCount(0);
+});
+test("SchoolLink風のシンプルUIを360pxでも横スクロールなく表示", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(page.locator(".hero-quiet-mark")).toBeHidden();
+  await expect(page.locator(".hero-button")).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/schoolhome-calm-mobile.png", fullPage: true });
 });
