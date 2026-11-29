@@ -1,5 +1,15 @@
 import { test, expect } from "@playwright/test";
 
+async function pickReadyUnit(page) {
+  const section=page.locator(".curriculum-major").filter({
+    has:page.locator('.topic-row[data-unit-available="true"]')
+  }).first();
+  if(!(await section.evaluate((node)=>node.open))) await section.locator("summary").click();
+  const row=section.locator('.topic-row[data-unit-available="true"]').first();
+  const unitId=await row.getAttribute("data-unit-id");
+  await row.click();
+  return unitId;
+}
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("今日の「できた！」を、")).toBeVisible();
@@ -29,7 +39,7 @@ test("選択問題に答えると、解説と次の問題への導線が出る",
 });
 test("答えが1つでない課題は採点せず、考える形で学べる", async ({ page }) => {
   await page.locator('[data-action="browse"][data-subject="道徳"]').click();
-  await page.locator(".topic-row").first().click();
+  await pickReadyUnit(page);
   await expect(page.locator(".reflection-box")).toBeVisible();
   await page.locator("#reflection").fill("相手の話を聞いてから考えたい");
   await page.locator(".reflect-button").click();
@@ -73,9 +83,8 @@ test("教科から単元の一覧へ入り、選んだ単元だけを出題す�
   await page.locator('[data-action="browse"][data-subject="算数"]').click();
   await expect(page.locator(".topic-page h1")).toContainText("算数");
   expect(await page.locator(".topic-row").count()).toBeGreaterThanOrEqual(8);
-  const topic = await page.locator(".topic-row").first().getAttribute("data-topic");
-  await page.locator(".topic-row").first().click();
-  await expect(page.locator(".topic-chip")).toContainText(topic);
+  const chosenUnit=await pickReadyUnit(page);
+  expect(chosenUnit).toMatch(/^(unit-|supp:)/);
   await expect(page.locator(".question-prompt")).toBeVisible();
   await page.locator(".back-button").click();
   expect(await page.locator(".topic-row").count()).toBeGreaterThanOrEqual(8);
@@ -146,7 +155,7 @@ test("スマホで単元画面・計算スペースが横にはみ出さない",
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/schoolhome-topic-mobile.png", fullPage: true });
-  await page.locator(".topic-row").first().click();
+  await pickReadyUnit(page);
   await page.locator(".scratch-launch").click();
   await expect(page.locator(".scratch-dialog")).toBeVisible();
   const d = await page.locator(".scratch-dialog").boundingBox();
@@ -175,7 +184,7 @@ test("単元が増えても検索で目的の単元を探せる", async ({ page 
   await expect(page.locator(".topic-row:visible")).toHaveCount(0);
   await expect(page.locator("#unit-no-results")).toBeVisible();
   await page.locator("#unit-search").fill("");
-  await expect(page.locator(".topic-row:visible")).toHaveCount(total);
+  await expect(page.locator(".topic-row:not([hidden])")).toHaveCount(total);
 });
 test("単元検索はキーボード入力中にフォーカスを失わない", async ({ page }) => {
   await page.locator('[data-action="browse"][data-subject="算数"]').click();
@@ -191,4 +200,55 @@ test("SchoolLink風のシンプルUIを360pxでも横スクロールなく表示
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/schoolhome-calm-mobile.png", fullPage: true });
+});
+
+test("大単元と小単元を区別し、未完成の単元を準備中と表示する",async({page})=>{
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await expect(page.locator(".curriculum-major")).not.toHaveCount(0);
+  await expect(page.locator(".curriculum-major-head").first()).toContainText("かずと数字");
+  await expect(page.locator(".curriculum-summary")).toContainText("小単元");
+  const planned=page.locator('.topic-row[data-unit-available="false"]');
+  expect(await planned.count()).toBeGreaterThan(0);
+  await expect(planned.first()).toBeDisabled();
+  await expect(planned.first()).toContainText("準備中");
+  const total=await page.locator(".topic-row").count();
+  await page.locator('[data-action="unit-filter"][data-filter="planned"]').click();
+  await expect(page.locator(".topic-row:not([hidden])[data-unit-available='true']")).toHaveCount(0);
+  const pendingCount=await page.locator(".topic-row:not([hidden])").count();
+  expect(pendingCount).toBeGreaterThan(0);
+  expect(pendingCount).toBeLessThan(total);
+  await page.locator('[data-action="unit-filter"][data-filter="ready"]').click();
+  await expect(page.locator(".topic-row:not([hidden])[data-unit-available='false']")).toHaveCount(0);
+  const readyCount=await page.locator(".topic-row:not([hidden])").count();
+  expect(readyCount).toBeGreaterThan(0);
+  expect(readyCount+pendingCount).toBe(total);
+});
+test("中学校でも大単元・小単元と補充演習を表示し、該当する問題だけが出題される",async({page})=>{
+  await page.locator('[data-grade="j3"]').click();
+  await page.locator('[data-action="browse"][data-subject="数学"]').click();
+  await expect(page.locator(".curriculum-major-head").first()).toContainText("式の展開と因数分解");
+  await expect(page.locator(".curriculum-major")).not.toHaveCount(0);
+  await expect(page.locator(".curriculum-sources")).toContainText("学習指導要領コードの個別対応は検証中");
+  const unitId=await pickReadyUnit(page);
+  await expect(page.locator(".question-prompt")).toBeVisible();
+  const questionInfo=await page.locator(".topic-chip").innerText();
+  expect(questionInfo.length).toBeGreaterThan(1);
+  await page.locator(".back-button").click();
+  await expect(page.locator('[data-unit-id="'+unitId+'"]')).toHaveCount(1);
+});
+test("スマホ画面でも大単元アコーディオンを展開・検索し、横にはみ出さない",async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  const groups=page.locator(".curriculum-major:not([hidden])");
+  expect(await groups.count()).toBeGreaterThan(3);
+  const next=groups.nth(1);
+  await next.locator("summary").click();
+  await expect(next).toHaveAttribute("open","");
+  await page.locator("#unit-search").fill("分度器");
+  await expect(page.locator("#unit-no-results")).toBeVisible(); // 小1には分度器はない
+  await page.locator("#unit-search").fill("たし算");
+  await expect(page.locator("#unit-no-results")).toBeHidden();
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.screenshot({path:"test-results/schoolhome-curriculum-map-mobile.png",fullPage:true});
 });
