@@ -1,3 +1,6 @@
+import { MATH_QUESTIONS } from "./math-bank.js";
+import { SUBJECT_QUESTIONS } from "./subject-bank.js";
+
 // 文部科学省「平成29年告示 学習指導要領」の教科構成を参考にした独自問題。
 // 出典は指導要領の構成に対する参照であり、問題の文面が文部科学省の監修を受けたことを意味しません。
 // 教科書の文章・設問の複製はしないこと。
@@ -170,7 +173,7 @@ j3|総合的な学習|探究の発信|自分の探究結果を社会に伝える
 j3|特別活動|進路と自己理解|進路を考えるとき、どんな情報と経験が参考になる？||R|自分の興味、学校や仕事の情報、身近な人の話を組み合わせてみよう。
 `;
 
-export const QUESTIONS = Object.freeze(rows.trim().split("\n").map((line, index) => {
+const ORIGINAL_QUESTIONS = rows.trim().split("\n").map((line, index) => {
   const fields = line.split("|");
   if (fields.length !== 7) throw new Error("不正な問題行 " + (index + 1));
   const [grade, subject, topic, prompt, rawOptions, rawAnswer, explanation] = fields;
@@ -185,7 +188,8 @@ export const QUESTIONS = Object.freeze(rows.trim().split("\n").map((line, index)
     source: grade.startsWith("e") ? SOURCES.elementary : SOURCES.junior,
     reviewed: "editorial-initial" // 教員による監修済みではない
   });
-}));
+});
+export const QUESTIONS = Object.freeze([...ORIGINAL_QUESTIONS, ...MATH_QUESTIONS, ...SUBJECT_QUESTIONS]);
 
 export function gradeFor(id) {
   return GRADES.find((grade) => grade.id === id) ?? GRADES[0];
