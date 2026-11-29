@@ -2,7 +2,7 @@ import { GRADES, SUBJECTS, CURRICULUM, SOURCES, gradeFor } from "./content.js";
 import { openScratchpad, clearScratchpadSession } from "./scratchpad.js";
 import {
   todayKey, loadState, saveState, validateQuestionBank, makeSession, recordAnswer,
-  statsFor, progressFor, practicePool, topicsFor
+  statsFor, progressFor, practicePool, topicsFor, curriculumCatalogFor
 } from "./engine.js";
 
 const root = document.getElementById("app");
@@ -16,6 +16,8 @@ let view = "home";
 let subject = null;
 let browseSubject = null;
 let topic = null;
+let unitId = null;
+let unitFilter = "all";
 let session = [];
 let index = 0;
 let answered = false;
@@ -105,11 +107,11 @@ function renderHome() {
       <div class="subjects-grid">
         ${subjects.map((name, i) => {
           const info = SUBJECTS[name], p = subjectProgress(name);
-          const units = topicsFor(state, state.grade, name);
+          const units = curriculumCatalogFor(state, state.grade, name);
           return `<button class="subject-card color-${info.color}" type="button" data-action="browse" data-subject="${esc(name)}" style="--card-order:${i}">
             <span class="subject-card-top"><span class="subject-icon" aria-hidden="true">${info.icon}</span><span class="subject-arrow" aria-hidden="true">→</span></span>
             <strong>${esc(name)}</strong><span class="subject-description">${esc(info.description)}</span>
-            <span class="subject-units">${units.length}単元 · ${p.total}問</span>
+            <span class="subject-units">${units.majorCount}大単元・${units.smallCount}小単元 <small>／ ${p.total}問収録</small></span>
             <span class="subject-progress"><span class="track"><span class="fill" style="width:${p.percent}%"></span></span><span>${p.percent}%</span></span>
           </button>`;
         }).join("")}
@@ -127,38 +129,102 @@ function renderHome() {
 function renderTopics() {
   if (!browseSubject || !CURRICULUM[state.grade]?.includes(browseSubject)) return renderEmpty();
   const info = SUBJECTS[browseSubject];
-  const topics = topicsFor(state, state.grade, browseSubject);
+  const catalog = curriculumCatalogFor(state, state.grade, browseSubject);
   const progress = subjectProgress(browseSubject);
+  const counts = catalog.stats;
   return `<div class="page topic-page">
     <div class="topic-breadcrumb"><button type="button" data-action="nav" data-view="home">ホーム</button><span aria-hidden="true">/</span><strong>${esc(browseSubject)}</strong></div>
     <section class="topic-hero color-${info.color}">
       <div class="topic-hero-copy">
-        <span class="topic-eyebrow">${esc(shortGrade())} · ${topics.length} 単元</span>
+        <span class="topic-eyebrow">${esc(shortGrade())} の学習マップ</span>
         <h1><span aria-hidden="true">${info.icon}</span> ${esc(browseSubject)}</h1>
-        <p>${esc(info.description)}。気になる単元から学ぼう。</p>
-        <div class="topic-hero-metrics"><span>${progress.attempted} / ${progress.total} 問に挑戦済み</span></div>
-        <button class="primary-btn topic-start-all" type="button" data-action="start" data-subject="${esc(browseSubject)}">この教科をまとめて学ぶ →</button>
+        <p>大単元から、学びたい小単元を選べるよ。問題の準備状況も確認できる。</p>
+        <div class="curriculum-summary" aria-label="カリキュラムの規模">
+          <div><strong>${counts.plannedMajorCount}</strong><span>大単元</span></div>
+          <div><strong>${counts.plannedSmallCount}</strong><span>小単元</span></div>
+          <div><strong>${counts.practicedSmallCount}</strong><span>問題あり</span></div>
+          <div><strong>${counts.notReadySmallCount}</strong><span>準備中</span></div>
+        </div>
+        <div class="topic-hero-metrics"><span>収録済み ${progress.attempted} / ${progress.total}問に挑戦</span></div>
+        <button class="primary-btn topic-start-all" type="button" data-action="start" data-subject="${esc(browseSubject)}">問題がある単元からまとめて練習 →</button>
       </div>
     </section>
-    <section class="unit-section" aria-label="単元一覧">
-      <div class="section-head topic-heading"><div><h2>単元一覧</h2><p>取り組みたい単元を選んでね。</p></div><span class="section-count">${topics.length} 単元</span></div>
+    <section class="unit-section" aria-label="学習の大単元・小単元一覧">
+      <div class="section-head topic-heading"><div><h2>大単元と小単元</h2><p>学習内容の一覧だよ。問題が足りない単元も表示しているよ。</p></div><span class="section-count">${counts.totalListedSmallCount}項目</span></div>
       <div class="unit-controls">
-        <label class="unit-search-label" for="unit-search">単元を検索</label>
-        <div class="unit-search-wrap"><span aria-hidden="true">⌕</span><input id="unit-search" class="unit-search" type="search" placeholder="例：分数、図形、読み方…" autocomplete="off" aria-controls="unit-list"></div>
-        <span class="unit-search-count" id="unit-search-count" role="status" aria-live="polite">${topics.length}件表示中</span>
+        <label class="unit-search-label" for="unit-search">学習内容を検索</label>
+        <div class="unit-search-wrap"><span aria-hidden="true">⌕</span><input id="unit-search" class="unit-search" type="search" placeholder="例：分数、グラフ、文章題…" autocomplete="off" aria-controls="unit-list"></div>
+        <span class="unit-search-count" id="unit-search-count" role="status" aria-live="polite">${counts.totalListedSmallCount}件表示中</span>
       </div>
-      <div class="topic-list" id="unit-list">
-        ${topics.map((item, i) => `<button class="topic-row" style="--card-order:${i}" data-unit-name="${esc(item.topic)}" type="button" data-action="start" data-subject="${esc(browseSubject)}" data-topic="${esc(item.topic)}">
-          <span class="topic-step" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
-          <span class="topic-details"><strong>${esc(item.topic)}</strong><small>${item.count}問 · ${item.isReflection ? "考える問題" : "答え合わせ付き"}</small><span class="topic-meter"><span style="width:${item.percent}%"></span></span></span>
-          <span class="topic-status ${item.percent === 100 ? "is-done" : ""}">${item.percent === 100 ? "学習済み" : item.attempted ? item.percent + "% 学習中" : "未学習"}</span>
-          <span class="topic-row-arrow" aria-hidden="true">→</span>
-        </button>`).join("")}
+      <div class="curriculum-filters" role="group" aria-label="問題の準備状況で絞り込む">
+        <button type="button" class="curriculum-filter ${unitFilter==="all"?"is-active":""}" data-action="unit-filter" data-filter="all" aria-pressed="${unitFilter==="all"}">すべて</button>
+        <button type="button" class="curriculum-filter ${unitFilter==="ready"?"is-active":""}" data-action="unit-filter" data-filter="ready" aria-pressed="${unitFilter==="ready"}">問題あり</button>
+        <button type="button" class="curriculum-filter ${unitFilter==="planned"?"is-active":""}" data-action="unit-filter" data-filter="planned" aria-pressed="${unitFilter==="planned"}">準備中</button>
       </div>
-      <p class="unit-no-results" id="unit-no-results" hidden>一致する単元がないよ。別の言葉でも探してみてね。</p>
+      <div class="curriculum-tree" id="unit-list">
+        ${catalog.sections.map((major, i) => `<details class="curriculum-major ${major.kind==="supplement"?"is-supplement":""}" data-major-name="${esc(major.title)}" ${i===0?"open":""}>
+          <summary class="curriculum-major-head">
+            <span class="curriculum-major-number" aria-hidden="true">${major.kind==="supplement"?"＋":String(i+1).padStart(2,"0")}</span>
+            <span class="curriculum-major-title"><strong>${esc(major.title)}</strong><small>${major.kind==="supplement"?"分類待ちの既存問題":major.subunits.length+"小単元"}</small></span>
+            <span class="curriculum-major-count">${major.subunits.filter(u=>u.count>0).length}項目で問題あり</span>
+            <span class="curriculum-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="curriculum-major-body"><div class="topic-list">
+            ${major.subunits.map((unit, j) => `<button type="button"
+              class="topic-row ${unit.count===0?"is-planned":unit.count<5?"is-limited":"is-practice"}"
+              data-unit-name="${esc(unit.title)}" data-unit-id="${esc(unit.id)}" data-unit-available="${unit.count>0}"
+              data-subject="${esc(browseSubject)}"
+              ${unit.count>0?`data-action="start" data-unit="${esc(unit.id)}"`:'disabled aria-disabled="true"'}
+              aria-label="${esc(unit.title)}、${unit.count===0?"問題準備中":unit.count+"問収録"}">
+              <span class="topic-step" aria-hidden="true">${String(j+1).padStart(2,"0")}</span>
+              <span class="topic-details"><strong>${esc(unit.title)}</strong><small>${unit.count===0?"問題を制作中":unit.count+"問収録"+(unit.count<5?"・問題を追加予定":"")}</small>
+                <span class="topic-meter"><span style="width:${unit.percent}%"></span></span></span>
+              <span class="topic-status ${unit.count===0?"is-pending":unit.percent===100?"is-done":""}">${unit.count===0?"準備中":unit.percent===100?"学習済み":unit.count<5?"問題少なめ":unit.percent+"%"}</span>
+              <span class="topic-row-arrow" aria-hidden="true">${unit.count===0?"—":"→"}</span>
+            </button>`).join("")}
+          </div></div>
+        </details>`).join("")}
+      </div>
+      <p class="unit-no-results" id="unit-no-results" hidden>条件に合う単元がないよ。検索やフィルターを変えてみてね。</p>
     </section>
-    <p class="topic-coverage-note">※ 学習指導要領を参考に制作した独自問題です。全教科書の全単元を網羅しているわけではありません。</p>
+    <p class="topic-coverage-note">大単元・小単元の名称はSchoolHomeが整理した学習項目で、出版社別の正式な目次ではないよ。「準備中」は問題がまだない項目。既存の問題で分類が確認できないものは下部の「分類待ち」に分けてあるよ。</p>
+    <div class="curriculum-sources"><strong>参照資料</strong>
+      <a href="${esc(catalog.source.standard)}" target="_blank" rel="noopener noreferrer">文部科学省 学習指導要領</a>
+      <a href="${esc(catalog.source.textbookPlans)}" target="_blank" rel="noopener noreferrer">出版社の年間指導計画</a>
+      <span>学習指導要領コードの個別対応は検証中</span>
+    </div>
   </div>`;
+}
+
+function applyUnitFilters() {
+  if (view !== "topics") return;
+  const input = root.querySelector("#unit-search");
+  const q = String(input?.value??"").trim().normalize("NFKC").toLocaleLowerCase("ja-JP");
+  let count=0;
+  for (const section of root.querySelectorAll(".curriculum-major")) {
+    const majorName=String(section.dataset.majorName).normalize("NFKC").toLocaleLowerCase("ja-JP");
+    let visible=0;
+    for (const row of section.querySelectorAll(".topic-row[data-unit-name]")) {
+      const title=String(row.dataset.unitName).normalize("NFKC").toLocaleLowerCase("ja-JP");
+      const textMatch=!q||title.includes(q)||majorName.includes(q);
+      const available=row.dataset.unitAvailable==="true";
+      const statusMatch=unitFilter==="all"||(unitFilter==="ready"?available:!available);
+      const matched=textMatch&&statusMatch;
+      row.hidden=!matched;
+      if(matched){count++;visible++;}
+    }
+    section.hidden=visible===0;
+    if(q&&visible) section.open=true;
+  }
+  const status=root.querySelector("#unit-search-count");
+  if(status) status.textContent=count+"件表示中";
+  const empty=root.querySelector("#unit-no-results");
+  if(empty) empty.hidden=count>0;
+  root.querySelectorAll(".curriculum-filter").forEach((b)=>{
+    const active=b.dataset.filter===unitFilter;
+    b.classList.toggle("is-active",active);
+    b.setAttribute("aria-pressed",String(active));
+  });
 }
 
 function renderQuestion() {
@@ -290,17 +356,18 @@ function render() {
   }
 }
 
-function startSession(nextSubject = null, nextMode = "normal", nextTopic = null) {
+function startSession(nextSubject = null, nextMode = "normal", nextTopic = null, nextUnitId = null) {
   if (!nextSubject) browseSubject = null;
   clearScratchpadSession();
   subject = nextSubject;
   topic = nextTopic;
+  unitId = nextUnitId;
   mode = nextMode;
-  session = makeSession(state, subject, { mistakesOnly: nextMode === "mistakes", topic });
+  session = makeSession(state, subject, { mistakesOnly: nextMode === "mistakes", topic, unitId });
   index = 0; sessionResults = []; answered = false; feedback = null; hintOpen = false;
   if (!session.length) {
-    toast = "復習する問題がまだないよ。ほかの教科に挑戦してみよう！";
-    view = "review";
+    toast = unitId ? "この小単元の問題は準備中だよ。ほかの単元を選んでね！" : "復習する問題がまだないよ。ほかの教科に挑戦してみよう！";
+    view = unitId && browseSubject ? "topics" : "review";
   } else {
     toast = ""; view = "practice";
   }
@@ -355,23 +422,12 @@ function navigate(to) {
 function browse(name) {
   if (!CURRICULUM[state.grade]?.includes(name)) return;
   browseSubject = name;
+  unitFilter = "all";
   view = "topics"; toast = "";
   render(); window.scrollTo({ top: 0, behavior: "instant" });
 }
 root.addEventListener("input", (event) => {
-  const search = event.target;
-  if (search?.id !== "unit-search" || view !== "topics") return;
-  const query = String(search.value ?? "").trim().normalize("NFKC").toLocaleLowerCase("ja-JP");
-  let count = 0;
-  root.querySelectorAll(".topic-row[data-unit-name]").forEach((row) => {
-    const matches = row.dataset.unitName.normalize("NFKC").toLocaleLowerCase("ja-JP").includes(query);
-    row.hidden = !matches;
-    if (matches) count++;
-  });
-  const status = root.querySelector("#unit-search-count");
-  if (status) status.textContent = count + "件表示中";
-  const empty = root.querySelector("#unit-no-results");
-  if (empty) empty.hidden = count !== 0;
+  if (event.target?.id === "unit-search" && view === "topics") applyUnitFilters();
 });
 root.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
@@ -381,13 +437,14 @@ root.addEventListener("click", (event) => {
   else if (action === "grade") {
     state.grade = button.dataset.grade; browseSubject = null; clearScratchpadSession(); persist(); view = "home"; render();
   } else if (action === "browse") browse(button.dataset.subject);
-  else if (action === "start") startSession(button.dataset.subject ?? null, button.dataset.mode ?? "normal", button.dataset.topic ?? null);
+  else if (action === "unit-filter") { unitFilter = ["all","ready","planned"].includes(button.dataset.filter) ? button.dataset.filter : "all"; applyUnitFilters(); }
+  else if (action === "start") startSession(button.dataset.subject ?? null, button.dataset.mode ?? "normal", button.dataset.topic ?? null, button.dataset.unit ?? null);
   else if (action === "scratchpad") openScratchpad(currentQuestion()?.id);
   else if (action === "answer") chooseAnswer(Number(button.dataset.choice));
   else if (action === "reflect") markReflection();
   else if (action === "next") nextQuestion();
   else if (action === "exit") exitSession();
-  else if (action === "repeat") startSession(subject, mode, topic);
+  else if (action === "repeat") startSession(subject, mode, topic, unitId);
   else if (action === "hint") { hintOpen = !hintOpen; render(); }
   else if (action === "read") speak(currentQuestion()?.prompt ?? "");
   else if (action === "sound") { state.sound = !state.sound; persist(); if (!state.sound && "speechSynthesis" in window) window.speechSynthesis.cancel(); render(); }
