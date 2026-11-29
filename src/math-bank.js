@@ -58,7 +58,7 @@ const generators = {
     "かけ算の筆算": (r) => {const a=integer(r,12,57),b=integer(r,2,8);return N(a+"×"+b+" は？",a*b,"十の位と一の位に分けて計算して"+(a*b)+"。");},
     "時こくと時間": (r) => {const a=integer(r,9,15),b=integer(r,1,4);return N(a+"時から"+(a+b)+"時までは何時間？",b,a+"時から"+(a+b)+"時まで"+b+"時間。","時間");},
     "小数のしくみ": (r) => {const a=integer(r,1,8),b=integer(r,1,8);return N("0."+a+"＋0."+b+" は？",(a+b)/10,"0.1を"+(a+b)+"こ合わせた数だよ。");},
-    "分数のしくみ": (r) => {const d=integer(r,3,9);return T("1/"+d+" が2こで表される分数は？","2/"+d,["1/"+(d+2),"1/"+d], "1/"+d+" が2こで2/"+d+"。");}
+    "分数のしくみ": (r) => {const d=integer(r,3,12);return T("1/"+d+" が2こで表される分数は？","2/"+d,["1/"+(d+2),"1/"+d], "1/"+d+" が2こで2/"+d+"。");}
   },
   e4: {
     "小数のたし算": (r) => {const a=integer(r,11,48),b=integer(r,12,49);return N((a/10)+"＋"+(b/10)+" は？",(a+b)/10,"小数点をそろえると"+((a+b)/10)+"。");},
@@ -111,7 +111,7 @@ const generators = {
     "二次方程式": (r) => {const a=integer(r,1,7),b=a+integer(r,1,5);return N("x²－"+(a+b)+"x＋"+(a*b)+"＝0。小さい方の解は？",a,"(x－"+a+")(x－"+b+")＝0なので"+a+"と"+b+"。");},
     "平方根": (r) => {const a=integer(r,2,13);return N("√"+(a*a)+" は？",a,"0以上の平方根を表すため"+a+"。");},
     "関数 y=ax²": (r) => {const a=integer(r,1,5),x=integer(r,2,8);return N("y="+a+"x²でx="+x+"のときyは？",a*x*x,a+"×"+x+"²＝"+(a*x*x)+"。");},
-    "三平方の定理": (r) => {const a=integer(r,1,7);return N("直角をはさむ2辺が"+(3*a)+"cmと"+(4*a)+"cm。斜辺の長さは？",5*a,"3:4:5の辺の比を使うと"+(5*a)+"cm。","cm");},
+    "三平方の定理": (r) => {const a=integer(r,1,12);return N("直角をはさむ2辺が"+(3*a)+"cmと"+(4*a)+"cm。斜辺の長さは？",5*a,"3:4:5の辺の比を使うと"+(5*a)+"cm。","cm");},
     "相似な図形": (r) => {const a=integer(r,2,7),b=integer(r,2,9);return N("相似比が1:"+a+"のとき、小さい図形の辺"+b+"cmに対応する大きい辺は？",a*b,b+"×"+a+"＝"+(a*b)+"cm。","cm");}
   }
 };
@@ -127,9 +127,9 @@ for (const grade of GRADES) {
         random = rngFor(GRADES.indexOf(grade)*10000+ti*997+i*23+7+attempt*313);
         q = generator(random);
         attempt++;
-      } while (seenPrompts.has(q.prompt) && attempt < 160);
-      if (seenPrompts.has(q.prompt)) throw new Error("too few distinct math questions: " + grade + "/" + topic);
-      seenPrompts.add(q.prompt);
+      } while (seenPrompts.has(q.prompt+"|"+q.correct+"|"+q.wrong.slice().sort().join(",")) && attempt < 160);
+      if (seenPrompts.has(q.prompt+"|"+q.correct+"|"+q.wrong.slice().sort().join(","))) throw new Error("too few distinct math questions: " + grade + "/" + topic);
+      seenPrompts.add(q.prompt+"|"+q.correct+"|"+q.wrong.slice().sort().join(","));
       const choices = [q.correct,...q.wrong];
       if (new Set(choices).size !== 3) throw new Error("duplicate math options: "+grade+" "+topic+" "+i);
       for (let k = 2; k > 0; k--) {
