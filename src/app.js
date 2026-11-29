@@ -293,14 +293,14 @@ function chooseAnswer(choice) {
   const result = recordAnswer(state, q, choice);
   state = result.state; persist();
   answered = true; sessionResults.push(result.correct); feedback = { correct: result.correct, selected: choice };
-  render();
+  render(); root.querySelector(".next-btn")?.focus();
 }
 function markReflection() {
   const q = currentQuestion();
   if (!q || answered || q.type !== "reflection") return;
   const result = recordAnswer(state, q, null);
   state = result.state; persist(); answered = true; sessionResults.push(null); feedback = { correct: null, selected: null };
-  render();
+  render(); root.querySelector(".next-btn")?.focus();
 }
 function nextQuestion() {
   if (!answered) return;
@@ -309,7 +309,9 @@ function nextQuestion() {
   } else {
     view = "complete"; state.completedSessions++; persist();
   }
-  render(); window.scrollTo({ top: 0, behavior: "instant" });
+  render();
+  if (view === "practice") root.querySelector(".question-prompt")?.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 function navigate(to) {
   if (!["home", "review", "insights"].includes(to)) return;
