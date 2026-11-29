@@ -200,6 +200,7 @@ export function practicePool(state, subject = null, date = todayKey()) {
 export function makeSession(state, subject = null, options = {}) {
   const date = options.date ?? todayKey();
   let pool = practicePool(state, subject, date);
+  if (options.topic !== undefined && options.topic !== null) pool = pool.filter((q) => q.topic === options.topic);
   if (options.mistakesOnly) pool = pool.filter((q) => (state.history[q.id]?.wrong ?? 0) > 0);
   const scored = pool.map((q) => {
     const h = state.history[q.id];
@@ -247,8 +248,25 @@ export function recordAnswer(state, question, selected, now = new Date()) {
   return { correct: result, state: updated };
 }
 
-export function progressFor(state, grade, subject = null) {
-  const questions = allQuestionsFor(grade, subject);
+// 学年・教科ごとに、その日に選べる単元と学習量を返す。
+export function topicsFor(state, grade, subject, date = todayKey()) {
+  if (!CURRICULUM[grade]?.includes(subject)) return [];
+  const questions = allQuestionsFor(grade, subject, date);
+  const names = [...new Set(questions.map((q) => q.topic))];
+  return names.map((topic) => {
+    const items = questions.filter((q) => q.topic === topic);
+    const attempted = items.filter((q) => (state.history[q.id]?.seen ?? 0) > 0);
+    const mastered = attempted.filter((q) => q.type === "reflection" || state.history[q.id]?.lastCorrect === true);
+    return {
+      topic, count: items.length, attempted: attempted.length, mastered: mastered.length,
+      percent: Math.round(mastered.length / items.length * 100),
+      isReflection: items.every((q) => q.type === "reflection")
+    };
+  });
+}
+
+export function progressFor(state, grade, subject = null, topic = null) {
+  const questions = allQuestionsFor(grade, subject).filter((q) => topic === null || q.topic === topic);
   const tried = questions.filter((q) => (state.history[q.id]?.seen ?? 0) > 0);
   const strong = tried.filter((q) => q.type === "reflection" ? (state.history[q.id]?.seen ?? 0) > 0 : state.history[q.id]?.lastCorrect === true);
   return {

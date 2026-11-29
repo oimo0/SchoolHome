@@ -15,7 +15,8 @@ test("学年を切り替えると、該当する教科だけが表示される",
   await expect(page.locator('[data-subject="数学"]')).toHaveCount(1);
 });
 test("選択問題に答えると、解説と次の問題への導線が出る", async ({ page }) => {
-  await page.locator('[data-action="start"][data-subject="算数"]').click();
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await page.locator(".topic-start-all").click();
   await expect(page.locator(".question-prompt")).toBeVisible();
   await expect(page.locator(".choice")).toHaveCount(3);
   await page.locator('.choice[data-choice="0"]').click();
@@ -27,7 +28,8 @@ test("選択問題に答えると、解説と次の問題への導線が出る",
   await expect(page.locator(".question-prompt")).toBeVisible();
 });
 test("答えが1つでない課題は採点せず、考える形で学べる", async ({ page }) => {
-  await page.locator('[data-action="start"][data-subject="道徳"]').click();
+  await page.locator('[data-action="browse"][data-subject="道徳"]').click();
+  await page.locator(".topic-row").first().click();
   await expect(page.locator(".reflection-box")).toBeVisible();
   await page.locator("#reflection").fill("相手の話を聞いてから考えたい");
   await page.locator(".reflect-button").click();
@@ -36,7 +38,8 @@ test("答えが1つでない課題は採点せず、考える形で学べる", a
   expect(saved).not.toContain("相手の話を聞いてから考えたい");
 });
 test("記録は更新後も保持され、本人の操作で消去できる", async ({ page }) => {
-  await page.locator('[data-action="start"][data-subject="算数"]').click();
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await page.locator(".topic-start-all").click();
   await page.locator('.choice[data-choice="1"]').click();
   await page.reload();
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem("schoolhome.progress.v1")));
@@ -64,4 +67,98 @@ test("オフラインになってもホームが起動できる", async ({ page,
   await page.reload();
   await expect(page.locator(".brand-word")).toContainText("School");
   await context.setOffline(false);
+});
+
+test("教科から単元の一覧へ入り、選んだ単元だけを出題する", async ({ page }) => {
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await expect(page.locator(".topic-page h1")).toContainText("算数");
+  await expect(page.locator(".topic-row")).toHaveCount(3);
+  const topic = await page.locator(".topic-row").first().getAttribute("data-topic");
+  await page.locator(".topic-row").first().click();
+  await expect(page.locator(".topic-chip")).toContainText(topic);
+  await expect(page.locator(".question-prompt")).toBeVisible();
+  await page.locator(".back-button").click();
+  await expect(page.locator(".topic-row")).toHaveCount(3);
+});
+test("計算スペースの手書き・消しゴム・取り消し・やり直しが操作できる", async ({ page }) => {
+  await page.locator(".hero-button").click();
+  await page.locator(".scratch-launch").click();
+  const dialog = page.locator(".scratch-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("tab", { name: /手書き/ })).toHaveAttribute("aria-selected", "true");
+  const canvas = dialog.locator("canvas");
+  // モーダルのレイアウト調整でキャンバスのDPR寸法が変わる場合がある。
+  // PNGバイト列ではなく描画ピクセルを調べ、消去と再描画の実際の挙動を検証する。
+  const inkPixels = () => canvas.evaluate((node) => {
+    const data = node.getContext("2d").getImageData(0, 0, node.width, node.height).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) count++;
+    return count;
+  });
+  const before = await inkPixels();
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box.x + 30, box.y + 45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 96, { steps: 12 });
+  await page.mouse.up();
+  const after = await inkPixels();
+  expect(after).toBeGreaterThan(before);
+  await dialog.locator('[data-pad-action="undo"]').click();
+  const undone = await inkPixels();
+  expect(undone).toBe(0);
+  await dialog.locator('[data-pad-action="redo"]').click();
+  const redone = await inkPixels();
+  expect(redone).toBeGreaterThan(0);
+  await dialog.locator('[data-pad-action="tool"][data-tool="eraser"]').click();
+  await expect(dialog.locator(".scratch-canvas")).toHaveClass(/is-erasing/);
+  await dialog.locator('[data-pad-action="close"]').first().click();
+  await expect(dialog).not.toBeVisible();
+});
+test("キーボードの数式メモは切り替えても残り、学習終了時に破棄される", async ({ page }) => {
+  await page.locator(".hero-button").click();
+  await page.locator(".scratch-launch").click();
+  const dialog = page.locator(".scratch-dialog");
+  await dialog.getByRole("tab", { name: /キーボード/ }).click();
+  await dialog.locator("#scratch-text").fill("23 + 19 = 42");
+  await dialog.locator('[data-symbol="²"]').click();
+  await expect(dialog.locator("#scratch-text")).toHaveValue("23 + 19 = 42²");
+  await dialog.getByRole("tab", { name: /手書き/ }).click();
+  await dialog.getByRole("tab", { name: /キーボード/ }).click();
+  await expect(dialog.locator("#scratch-text")).toHaveValue("23 + 19 = 42²");
+  await dialog.locator(".scratch-done").click();
+  await page.locator(".scratch-launch").click();
+  await dialog.getByRole("tab", { name: /キーボード/ }).click();
+  await expect(dialog.locator("#scratch-text")).toHaveValue("23 + 19 = 42²");
+  const stored = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(stored).not.toContain("23 + 19");
+  await dialog.locator(".scratch-done").click();
+  await page.locator(".back-button").click();
+  await page.locator(".hero-button").click();
+  await page.locator(".scratch-launch").click();
+  await dialog.getByRole("tab", { name: /キーボード/ }).click();
+  await expect(dialog.locator("#scratch-text")).toHaveValue("");
+});
+test("スマホで単元画面・計算スペースが横にはみ出さない", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  await expect(page.locator(".topic-row")).not.toHaveCount(0);
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/schoolhome-topic-mobile.png", fullPage: true });
+  await page.locator(".topic-row").first().click();
+  await page.locator(".scratch-launch").click();
+  await expect(page.locator(".scratch-dialog")).toBeVisible();
+  const d = await page.locator(".scratch-dialog").boundingBox();
+  expect(d.x).toBeGreaterThanOrEqual(-1);
+  expect(d.x + d.width).toBeLessThanOrEqual(361);
+  await page.screenshot({ path: "test-results/schoolhome-scratchpad-mobile.png" });
+});
+test("動きを減らす設定があればアニメーションを止める", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await page.locator('[data-action="browse"][data-subject="算数"]').click();
+  const animation = await page.locator(".topic-visual-emoji").evaluate((node) => getComputedStyle(node).animationName);
+  expect(animation).toBe("none");
 });

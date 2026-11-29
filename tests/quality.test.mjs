@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CURRICULUM, GRADES, QUESTIONS, SOURCES } from "../src/content.js";
 import {
   todayKey, validateQuestionBank, generateMath, makeSession, recordAnswer,
-  defaultState, progressFor, statsFor, allQuestionsFor
+  defaultState, progressFor, statsFor, allQuestionsFor, topicsFor
 } from "../src/engine.js";
 
 test("学年・教科のカタログが過不足なく問題を持つ", () => {
@@ -108,4 +108,35 @@ test("セッションは重複なく最大5問で構成される", () => {
     assert.ok(progressFor(state, grade.id).total > 0);
     assert.ok(allQuestionsFor(grade.id).length >= CURRICULUM[grade.id].length);
   }
+});
+
+test("単元別の一覧は学年・教科に限定され、単元別の出題も混ざらない", () => {
+  const state = defaultState();
+  for (const grade of GRADES) {
+    state.grade = grade.id;
+    for (const subject of CURRICULUM[grade.id]) {
+      const units = topicsFor(state, grade.id, subject);
+      assert.ok(units.length > 0, grade.id + "/" + subject);
+      const unique = new Set(units.map((unit) => unit.topic));
+      assert.equal(unique.size, units.length);
+      assert.equal(units.reduce((sum, unit) => sum + unit.count, 0), allQuestionsFor(grade.id, subject).length);
+      for (const unit of units) {
+        assert.equal(unit.percent, 0);
+        const session = makeSession(state, subject, { topic: unit.topic, size: 5 });
+        assert.ok(session.length >= 1 && session.length <= 5);
+        assert.ok(session.every((q) => q.grade === grade.id && q.subject === subject && q.topic === unit.topic));
+      }
+    }
+  }
+  assert.deepEqual(topicsFor(state, "e1", "数学"), []);
+});
+test("単元で正解したら対応する単元だけ進捗が更新される", () => {
+  let state = defaultState();
+  const subject = "算数";
+  const topics = topicsFor(state, "e1", subject);
+  const first = allQuestionsFor("e1", subject).find((q) => q.topic === topics[0].topic);
+  state = recordAnswer(state, first, first.answer).state;
+  const updated = topicsFor(state, "e1", subject);
+  assert.ok(updated.find((unit) => unit.topic === first.topic).attempted >= 1);
+  assert.ok(updated.filter((unit) => unit.topic !== first.topic).every((unit) => unit.attempted === 0));
 });
