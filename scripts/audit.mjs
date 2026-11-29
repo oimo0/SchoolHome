@@ -24,6 +24,7 @@ for (const group of groups) {
   }
 }
 console.log("\nTotal authored: " + QUESTIONS.length + " questions");
+console.log("Total grade/subject units: " + groups.reduce((sum, g) => sum + g.units, 0));
 console.log("Content validation: " + (problems.length ? problems.join(", ") : "PASS"));
 console.log("Important: Structural checks do not replace human subject-matter review.");
 if (problems.length) process.exitCode = 1;
