@@ -1,7 +1,8 @@
-import { GRADES, SUBJECTS, CURRICULUM, QUESTIONS, SOURCES, gradeFor } from "./content.js";
+import { GRADES, SUBJECTS, CURRICULUM, SOURCES, gradeFor } from "./content.js";
+import { openScratchpad, clearScratchpadSession } from "./scratchpad.js";
 import {
   todayKey, loadState, saveState, validateQuestionBank, makeSession, recordAnswer,
-  statsFor, progressFor, practicePool
+  statsFor, progressFor, practicePool, topicsFor
 } from "./engine.js";
 
 const root = document.getElementById("app");
@@ -13,6 +14,8 @@ if (errors.length) {
 let state = loadState();
 let view = "home";
 let subject = null;
+let browseSubject = null;
+let topic = null;
 let session = [];
 let index = 0;
 let answered = false;
@@ -51,7 +54,7 @@ function renderNav() {
     ["insights", "chart", "学習の記録", "▥"]
   ];
   return `<nav class="nav-tabs" aria-label="メインメニュー">${items.map(([key, cls, label, mark]) =>
-    `<button type="button" class="nav-tab ${view === key ? "is-active" : ""}" data-action="nav" data-view="${key}" ${view === key ? 'aria-current="page"' : ""}>
+    `<button type="button" class="nav-tab ${(view === key || (view === "topics" && key === "home")) ? "is-active" : ""}" data-action="nav" data-view="${key}" ${view === key ? 'aria-current="page"' : ""}>
       <span class="nav-symbol ${cls}" aria-hidden="true">${mark}</span><span>${label}</span>
     </button>`).join("")}</nav>`;
 }
@@ -86,14 +89,16 @@ function renderHome() {
   return `<div class="page page-home">
     <div class="welcome-eyebrow"><span class="live-dot" aria-hidden="true"></span> ${esc(currentGrade.label)}の学習スペース <span class="sparkle">✧</span></div>
     <section class="hero">
+      <div class="hero-aura" aria-hidden="true"></div>
       <div class="hero-copy">
-        <div class="hero-label">WELCOME TO YOUR LEARNING JOURNEY</div>
+        <div class="hero-label"><span class="hero-label-gem">✦</span> YOUR LITTLE STEPS, BIG DISCOVERIES</div>
         <h1>今日の「できた！」を、<br><em>ひとつずつ。</em></h1>
-        <p>自分のペースで、好きな教科から。<br>ちょっとずつ進むことが、いちばんの近道。</p>
+        <p>わくわくする「わかった！」に会いにいこう。<br>好きな教科から、自分のペースで。</p>
         <button class="primary-btn hero-button" type="button" data-action="start" data-mode="normal">
           今日のチャレンジ <span aria-hidden="true">↗</span>
         </button>
-        <span class="hero-note">5問を目安に、気軽にスタート！</span>
+        <span class="hero-note">✧ 5問からはじめよう</span>
+        <div class="hero-pills"><span>✏️ じゆうに書ける</span><span>🧩 単元からえらべる</span></div>
       </div>
       <div class="hero-illustration" aria-hidden="true">
         <div class="glow glow-one"></div><div class="glow glow-two"></div>
@@ -103,6 +108,8 @@ function renderHome() {
         <div class="floating-book"><div class="book-left"><span>✦</span><span class="book-line"></span><span class="book-line small"></span></div><div class="book-right"><span class="book-sun">☼</span><span class="book-line"></span><span class="book-line small"></span></div></div>
         <div class="float-card pencil">✏️</div>
         <div class="float-card planet">✳</div>
+        <div class="orbit-satellite orbit-satellite-a">✧</div><div class="orbit-satellite orbit-satellite-b">＋</div>
+        <div class="float-card mini-skill"><span>✦</span><div><b>ひらめいた！</b><small>その調子！</small></div></div>
       </div>
     </section>
 
@@ -115,14 +122,14 @@ function renderHome() {
     ${renderGrades()}
 
     <section class="subjects-section">
-      <div class="section-head"><div><span class="eyebrow">PICK YOUR SUBJECT</span><h2>どの教科から、はじめる？ <span>✳</span></h2><p>好きな教科を選んで、楽しく学ぼう。</p></div><span class="section-count">${subjects.length} 教科</span></div>
+      <div class="section-head"><div><span class="eyebrow">EXPLORE YOUR SUBJECTS</span><h2>好きな教科を、ひらこう。 <span>✳</span></h2><p>教科をえらんだら、勉強したい単元を選べるよ。</p></div><span class="section-count">${subjects.length} 教科</span></div>
       <div class="subjects-grid">
         ${subjects.map((name, i) => {
           const info = SUBJECTS[name], p = subjectProgress(name);
-          return `<button class="subject-card color-${info.color}" type="button" data-action="start" data-subject="${esc(name)}" style="--card-order:${i}">
+          return `<button class="subject-card color-${info.color}" type="button" data-action="browse" data-subject="${esc(name)}" style="--card-order:${i}">
             <span class="subject-card-top"><span class="subject-icon" aria-hidden="true">${info.icon}</span><span class="subject-arrow" aria-hidden="true">↗</span></span>
             <strong>${esc(name)}</strong>
-            <span class="subject-description">${esc(info.description)}</span>
+            <span class="subject-description">${esc(info.description)}</span><span class="subject-units">単元をえらぶ <span aria-hidden="true">→</span></span>
             <span class="subject-progress"><span class="track"><span class="fill" style="width:${p.percent}%"></span></span><span>${p.attempted}/${p.total} 問</span></span>
           </button>`;
         }).join("")}
@@ -137,6 +144,37 @@ function renderHome() {
   </div>`;
 }
 
+function renderTopics() {
+  if (!browseSubject || !CURRICULUM[state.grade]?.includes(browseSubject)) return renderEmpty();
+  const info = SUBJECTS[browseSubject];
+  const topics = topicsFor(state, state.grade, browseSubject);
+  const progress = subjectProgress(browseSubject);
+  const totalDue = topics.filter((item) => item.mastered < item.count).length;
+  return `<div class="page topic-page">
+    <div class="topic-breadcrumb"><button type="button" data-action="nav" data-view="home">⌂ ホーム</button><span aria-hidden="true">/</span><strong>${esc(browseSubject)}</strong></div>
+    <section class="topic-hero color-${info.color}">
+      <div class="topic-hero-copy">
+        <span class="topic-eyebrow">CHOOSE A UNIT · ${esc(shortGrade())}</span>
+        <h1><span aria-hidden="true">${info.icon}</span> ${esc(browseSubject)}</h1>
+        <p>${esc(info.description)}。今日はどこから学ぶ？<br>好きな単元を選んで、自分のペースで進もう。</p>
+        <div class="topic-hero-metrics"><span><b>${topics.length}</b> 単元</span><span><b>${progress.attempted}</b> / ${progress.total} 問に挑戦</span></div>
+        <button class="primary-btn topic-start-all" type="button" data-action="start" data-subject="${esc(browseSubject)}">この教科をまとめて学ぶ <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="topic-hero-visual" aria-hidden="true"><span class="topic-visual-disc"></span><span class="topic-visual-emoji">${info.icon}</span><span class="topic-visual-dot dot-a">✦</span><span class="topic-visual-dot dot-b">✳</span></div>
+    </section>
+    <div class="section-head topic-heading"><div><span class="eyebrow">YOUR LEARNING MAP</span><h2>単元からえらぼう <span>✧</span></h2><p>むずかしかった単元も、何度でも挑戦できるよ。</p></div><span class="section-count">${topics.length} 単元</span></div>
+    <div class="topic-list">
+    ${topics.map((item, i) => `<button class="topic-row" style="--card-order:${i}" type="button" data-action="start" data-subject="${esc(browseSubject)}" data-topic="${esc(item.topic)}">
+      <span class="topic-step" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+      <span class="topic-details"><strong>${esc(item.topic)}</strong><small>${item.count}問 ${item.isReflection ? "・じぶんで考える問題" : "・答え合わせつき"}</small><span class="topic-meter"><span style="width:${item.percent}%"></span></span></span>
+      <span class="topic-status ${item.percent === 100 ? "is-done" : ""}">${item.percent === 100 ? "✓ 学習済み" : item.attempted ? item.percent + "% 学習中" : "これから"}</span>
+      <span class="topic-row-arrow" aria-hidden="true">→</span>
+    </button>`).join("")}
+    </div>
+    <div class="topic-footer-hint"><span aria-hidden="true">💡</span><p>いまは用意した問題の単元を表示しているよ。教科書の全単元対応はこれから増やしていくよ。</p></div>
+  </div>`;
+}
+
 function renderQuestion() {
   const q = currentQuestion();
   if (!q) return renderEmpty();
@@ -144,13 +182,18 @@ function renderQuestion() {
   const percent = Math.round(index / count * 100);
   const correct = feedback?.correct;
   return `<div class="page practice-page">
-    <div class="practice-top"><button class="back-button" type="button" data-action="exit">← <span>学習を終了</span></button><span class="practice-chips">${esc(shortGrade())} <span>·</span> ${icon(q.subject)} ${esc(q.subject)}</span></div>
+    <div class="practice-top"><button class="back-button" type="button" data-action="exit">← <span>学習を終了</span></button><span class="practice-chips">${esc(shortGrade())} <span>·</span> ${icon(q.subject)} ${esc(q.subject)} <span>·</span> ${esc(q.topic)}</span></div>
     <div class="practice-progress-head"><span>STEP ${String(index + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}</span><span>${percent}% 完了</span></div>
     <div class="practice-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="${count}" aria-valuenow="${index}" aria-label="問題の進み具合"><span style="width:${percent}%"></span></div>
     <section class="question-card" aria-label="学習問題">
       <div class="question-card-head"><span class="topic-chip">📚 ${esc(q.topic)}</span><button type="button" class="read-button" data-action="read" aria-label="問題を読み上げる" title="問題を読み上げる">🔊 読み上げ</button></div>
       <div class="question-number">QUESTION ${index + 1}</div>
       <h1 class="question-prompt">${esc(q.prompt)}</h1>
+      <button type="button" class="scratch-launch" data-action="scratchpad" aria-haspopup="dialog">
+        <span class="scratch-launch-icon" aria-hidden="true">✍️</span>
+        <span class="scratch-launch-copy"><strong>計算・自由メモをひらく</strong><small>指やペンで手書き / キーボード入力もOK</small></span>
+        <span class="scratch-launch-arrow" aria-hidden="true">↗</span>
+      </button>
       ${q.type === "choice" ? `
       <p class="answer-instruction">正しいと思う答えを1つ選んでね</p>
       <div class="choice-list">
@@ -173,7 +216,7 @@ function renderQuestion() {
         ${hintOpen ? '<p class="hint-panel">落ち着いて問題文を読み直そう。授業やノートで習ったこと、具体的な場面を思い出してみてね。</p>' : ""}` : ""}
       ${answered ? `
       <div class="feedback ${correct === false ? "is-wrong" : "is-right"}" role="status" aria-live="polite">
-        <span class="feedback-emoji" aria-hidden="true">${correct === true ? "🎉" : correct === false ? "🌱" : "💫"}</span>
+        <span class="feedback-emoji" aria-hidden="true">${correct === true ? "🎉" : correct === false ? "🌱" : "💫"}</span>${correct === true ? '<span class="feedback-sparkle" aria-hidden="true">✧ ✦ ✧</span>' : ""}
         <div><strong>${correct === true ? "正解！ すばらしい！" : correct === false ? "おしい！ 一緒に確認しよう" : "考えることができたね！"}</strong>
           <p>${esc(q.explanation)}</p>${correct === false ? `<p class="answer-reveal">正解：${esc(q.choices[q.answer])}</p>` : ""}</div>
       </div>
@@ -193,7 +236,7 @@ function renderComplete() {
     <h1>今日のチャレンジ、<br><em>クリア！</em></h1>
     <p>最後までチャレンジできたことが、いちばんの成果だよ。</p>
     <div class="result-stats"><div><strong>${session.length}</strong><span>取り組んだ問題</span></div><div><strong>${right}</strong><span>正解した問題</span></div><div><strong>${state.xp}</strong><span>合計 XP</span></div></div>
-    <div class="result-actions"><button class="primary-btn" type="button" data-action="exit">ホームに戻る →</button><button class="outline-btn" type="button" data-action="repeat">もう一度チャレンジ</button></div>
+    <div class="result-actions"><button class="primary-btn" type="button" data-action="exit">${browseSubject ? "単元の一覧にもどる" : "ホームに戻る"} →</button><button class="outline-btn" type="button" data-action="repeat">もう一度チャレンジ</button></div>
   </div>`;
 }
 
@@ -250,7 +293,7 @@ function render() {
   root.innerHTML = `<div class="app-shell">${renderHeader()}<div class="app-layout">
     ${renderNav()}
     <main id="main-content" class="main-content">
-      ${view === "home" ? renderHome() : view === "practice" ? renderQuestion() : view === "complete" ? renderComplete() : view === "review" ? renderReview() : renderInsights()}
+      ${view === "home" ? renderHome() : view === "topics" ? renderTopics() : view === "practice" ? renderQuestion() : view === "complete" ? renderComplete() : view === "review" ? renderReview() : renderInsights()}
     </main></div>${renderFooter()}
     ${!saved ? '<div class="save-warning" role="status">このブラウザーでは学習記録を保存できません。プライベートモードなどを確認してね。</div>' : ""}
     ${toast ? `<div class="toast" role="status">${esc(toast)}</div>` : ""}
@@ -261,10 +304,13 @@ function render() {
   }
 }
 
-function startSession(nextSubject = null, nextMode = "normal") {
+function startSession(nextSubject = null, nextMode = "normal", nextTopic = null) {
+  if (!nextSubject) browseSubject = null;
+  clearScratchpadSession();
   subject = nextSubject;
+  topic = nextTopic;
   mode = nextMode;
-  session = makeSession(state, subject, { mistakesOnly: nextMode === "mistakes" });
+  session = makeSession(state, subject, { mistakesOnly: nextMode === "mistakes", topic });
   index = 0; sessionResults = []; answered = false; feedback = null; hintOpen = false;
   if (!session.length) {
     toast = "復習する問題がまだないよ。ほかの教科に挑戦してみよう！";
@@ -276,7 +322,8 @@ function startSession(nextSubject = null, nextMode = "normal") {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 function exitSession() {
-  view = "home"; session = []; index = 0; answered = false; feedback = null; toast = "";
+  clearScratchpadSession();
+  view = browseSubject ? "topics" : "home"; session = []; index = 0; answered = false; feedback = null; toast = "";
   render(); window.scrollTo({ top: 0, behavior: "instant" });
 }
 function speak(text) {
@@ -315,7 +362,15 @@ function nextQuestion() {
 }
 function navigate(to) {
   if (!["home", "review", "insights"].includes(to)) return;
+  clearScratchpadSession();
+  if (to === "home") browseSubject = null;
   view = to; toast = ""; render(); window.scrollTo({ top: 0, behavior: "instant" });
+}
+function browse(name) {
+  if (!CURRICULUM[state.grade]?.includes(name)) return;
+  browseSubject = name;
+  view = "topics"; toast = "";
+  render(); window.scrollTo({ top: 0, behavior: "instant" });
 }
 root.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
@@ -323,13 +378,15 @@ root.addEventListener("click", (event) => {
   const action = button.dataset.action;
   if (action === "nav") { event.preventDefault(); navigate(button.dataset.view); }
   else if (action === "grade") {
-    state.grade = button.dataset.grade; persist(); view = "home"; render();
-  } else if (action === "start") startSession(button.dataset.subject ?? null, button.dataset.mode ?? "normal");
+    state.grade = button.dataset.grade; browseSubject = null; clearScratchpadSession(); persist(); view = "home"; render();
+  } else if (action === "browse") browse(button.dataset.subject);
+  else if (action === "start") startSession(button.dataset.subject ?? null, button.dataset.mode ?? "normal", button.dataset.topic ?? null);
+  else if (action === "scratchpad") openScratchpad(currentQuestion()?.id);
   else if (action === "answer") chooseAnswer(Number(button.dataset.choice));
   else if (action === "reflect") markReflection();
   else if (action === "next") nextQuestion();
   else if (action === "exit") exitSession();
-  else if (action === "repeat") startSession(subject, mode);
+  else if (action === "repeat") startSession(subject, mode, topic);
   else if (action === "hint") { hintOpen = !hintOpen; render(); }
   else if (action === "read") speak(currentQuestion()?.prompt ?? "");
   else if (action === "sound") { state.sound = !state.sound; persist(); if (!state.sound && "speechSynthesis" in window) window.speechSynthesis.cancel(); render(); }
@@ -341,7 +398,7 @@ root.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (view !== "practice" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (view !== "practice" || document.querySelector(".scratch-dialog[open]") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
   if (answered && event.key === "Enter") { event.preventDefault(); nextQuestion(); }
   else if (!answered && /^[123]$/.test(event.key) && currentQuestion()?.type === "choice") {
