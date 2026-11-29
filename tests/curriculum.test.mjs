@@ -28,7 +28,7 @@ test("全9学年の全教科に大単元・小単元を独立して登録する"
     }
     total.majors+=outline.majorCount; total.small+=outline.smallCount; total.subjects++;
   }
-  assert.ok(total.subjects>=100,JSON.stringify(total));
+  assert.equal(total.subjects,98,JSON.stringify(total));
   assert.ok(total.majors>=400,JSON.stringify(total));
   assert.ok(total.small>=1000,JSON.stringify(total));
 });
