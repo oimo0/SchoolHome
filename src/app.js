@@ -1,7 +1,7 @@
 import { GRADES, SUBJECTS, CURRICULUM, QUESTIONS, SOURCES, gradeFor } from "./content.js";
 import {
   todayKey, loadState, saveState, validateQuestionBank, makeSession, recordAnswer,
-  statsFor, progressFor, allQuestionsFor, generateMath
+  statsFor, progressFor, practicePool
 } from "./engine.js";
 
 const root = document.getElementById("app");
@@ -21,6 +21,7 @@ let hintOpen = false;
 let saved = true;
 let toast = "";
 let mode = "normal";
+let sessionResults = [];
 const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 function esc(value) {
@@ -184,8 +185,7 @@ function renderQuestion() {
 
 function renderComplete() {
   const stat = statsFor(state);
-  const answeredInSession = session.filter((q) => state.history[q.id]?.lastSeen === todayKey());
-  const right = answeredInSession.filter((q) => state.history[q.id]?.lastCorrect === true).length;
+  const right = sessionResults.filter((result) => result === true).length;
   return `<div class="page result-page">
     <div class="result-shapes" aria-hidden="true">✦ <span>✧</span> ⭐ <span>✳</span></div>
     <div class="result-medal">🏅</div>
@@ -198,7 +198,7 @@ function renderComplete() {
 }
 
 function renderReview() {
-  const available = allQuestionsFor(state.grade, null).concat(generateMath(state.grade));
+  const available = practicePool(state, null);
   const mistakes = available.filter((q) => (state.history[q.id]?.wrong ?? 0) > 0);
   const weak = mistakes.filter((q) => state.history[q.id]?.lastCorrect === false);
   return `<div class="page secondary-page"><span class="eyebrow">YOUR REVIEW NOTEBOOK</span><h1>まちがいノート <span>✍️</span></h1><p class="page-subtitle">間違えた問題も、分かるようになった問題も。ここから成長の記録を見直せるよ。</p>
@@ -265,7 +265,7 @@ function startSession(nextSubject = null, nextMode = "normal") {
   subject = nextSubject;
   mode = nextMode;
   session = makeSession(state, subject, { mistakesOnly: nextMode === "mistakes" });
-  index = 0; answered = false; feedback = null; hintOpen = false;
+  index = 0; sessionResults = []; answered = false; feedback = null; hintOpen = false;
   if (!session.length) {
     toast = "復習する問題がまだないよ。ほかの教科に挑戦してみよう！";
     view = "review";
@@ -280,6 +280,7 @@ function exitSession() {
   render(); window.scrollTo({ top: 0, behavior: "instant" });
 }
 function speak(text) {
+  if (!state.sound) { toast = "読み上げがオフになっているよ。右上のボタンからオンにできるよ。"; render(); return; }
   if (!("speechSynthesis" in window)) { toast = "このブラウザーは読み上げに対応していないよ"; render(); return; }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
@@ -291,14 +292,14 @@ function chooseAnswer(choice) {
   if (!q || answered || q.type !== "choice" || !Number.isInteger(choice) || choice < 0 || choice >= q.choices.length) return;
   const result = recordAnswer(state, q, choice);
   state = result.state; persist();
-  answered = true; feedback = { correct: result.correct, selected: choice };
+  answered = true; sessionResults.push(result.correct); feedback = { correct: result.correct, selected: choice };
   render();
 }
 function markReflection() {
   const q = currentQuestion();
   if (!q || answered || q.type !== "reflection") return;
   const result = recordAnswer(state, q, null);
-  state = result.state; persist(); answered = true; feedback = { correct: null, selected: null };
+  state = result.state; persist(); answered = true; sessionResults.push(null); feedback = { correct: null, selected: null };
   render();
 }
 function nextQuestion() {
